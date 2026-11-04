@@ -4010,6 +4010,204 @@ finance leg to lose a little and the other two to earn a fraction of a cent
 a share, all inside their intervals. The legs stay as registered; the test
 is what will say which quarter this one resembles. Nothing was changed.
 
+## 22. Dinari dShares (4 Nov 2026): the docs' rules, where the tokens actually trade, and the paper collector, pre-registered
+
+**The question**, from the previous session's handoff: Dinari mints and redeems
+dShares at the live share price during US hours, and dShares also trade in thin
+pools on Arbitrum, Base and Avalanche; so buy in a pool under the exchange price
+and redeem, or mint and sell into a pool above it. The weekend session was
+closed as a direction before this section (no simultaneous hedge). This section
+records the docs as they read on 4 Nov, what the chains and the venues actually
+show, which hosts answer from here, the collector built for the study, and the
+prediction written before the first scored reading. No account was opened, no
+money moved, and nothing here can place an order on either venue.
+
+### 22a. The rules, from docs.dinari.com (pages dated 14 Oct 2026, read 4 Nov)
+
+Two of the handoff's URLs do not exist (`user-guide/fees`, `docs/faq` are 404);
+the pages that do are `docs/fees` (partner fees) and `docs/faqs`.
+
+* **The 24/7 list** (`docs/24-7-trading`): SPY, QQQ, AAPL, AMZN, META, MSTR,
+  NVDA, SPCX, TSLA; nine, "occasionally updating". The 24/5 list has 714.
+* **Sessions, all ET** (`docs/trading-hours`, `docs/order-type`). Regular 9:30-16:00
+  weekdays, market and limit orders, "best prices and liquidity". Extended 4:00-9:30
+  and 16:00-20:00, limit only. Overnight 20:00 the day before to 4:00, weekdays
+  from Sunday 20:00, limit only, opens only if the next day trades. Open (24/7)
+  from Friday 20:00 to Sunday 20:00 and whenever the others are closed, limit
+  only, "blockchain only, limited tickers, lower liquidity". A market order
+  outside Regular becomes a marketable limit at the latest ask (buy) or bid
+  (sell), may fill fully, partly or not at all, and the remainder is refunded.
+  Time in force: DAY (a weekend DAY order lives to Monday 20:00), GTC to 90
+  days, IOC, FOK. Holidays close Regular, Extended and Open; the NYSE calendar
+  for 2026-27 is on the page and in `pm_scanner/dinari.py`.
+* **Fees.** The FAQ: "issuance orders bear a fee of $1 plus 0.25% to 0.50% on
+  Ethereum, or $0.20 plus 0.25% to 0.50% on Layer 2 networks, plus network
+  fees"; dividends net of a 5% fee. The partner page: no transaction fee from
+  partners' users, a $0.20 standard network (order) fee per order on the L2s
+  and ETH gas on mainnet, API access from $2,000 a month (sandbox free), USDT
+  settled orders at oracle rate plus 3 bps, OTC from $25,000 at up to 10 bps.
+  On chain, the v0.4.2 `OrderProcessor` on Arbitrum and Base (the last public
+  release's production addresses) reads `getStandardFees` = $0.20 flat and
+  5000/1,000,000 = 0.50% on both sides, $10 flat on Ethereum, and `ordersPaused`
+  = true on all three: the processors that take orders today are not in the
+  public releases (the deployments repo is marked deprecated). The last fills
+  those paused contracts hold for AAPL on Arbitrum are 21 May and 2 Jun 2026.
+* **Minimum order size.** Not stated anywhere in the docs. A market buy takes a
+  USD notional to two decimals; the only minimum on any page is the OTC desk's
+  $25,000. Orders above $5,000 "may take 1-2 days to execute".
+* **Mint and redeem pricing and timing** (`docs/what-is-dshare`,
+  `docs/placing-orders`, FAQ). A dShare is backed 1:1; a mint or burn happens only
+  when the matching brokerage order completes (the sequence diagram names
+  Alpaca as the broker). A market order "executes at the prevailing market
+  price"; settlement is one on-chain step after the fill, a buy mints and a sell
+  burns, never partial; a Regular-session market order's dShares "appear in
+  wallet within 30 minutes". Large transactions may settle T+2 around bank
+  holidays. Dinari's own price and quote feeds draw from US exchanges and
+  "do not collect or use data from any purely on-chain trading of dShares";
+  the included feed is not the NBBO, SIP data is metered at $0.0075 a query.
+* **Restrictions** (`docs/restrictions`). Canada pending licensing; and
+  Afghanistan, Belarus, Bosnia and Herzegovina, Central African Republic,
+  Croatia, Cuba, DR Congo, Ethiopia, Guinea-Bissau, Iran, Iraq, Kosovo, Lebanon,
+  Libya, North Macedonia, Mali, Montenegro, Myanmar, Nicaragua, North Korea,
+  Russia, Serbia, Slovenia, Somalia, South Sudan, Sudan, Syria, Ukraine,
+  Venezuela, Yemen, Zimbabwe. **Israel is not on the list.** The FAQ: dShares are
+  offered in over 85 jurisdictions outside the US under Regulation S; KYC
+  (ID plus proof of residence) is required for every purchase.
+* **Transferability for a non-US account.** No page says it in one sentence. What
+  the docs and the contracts say: US customers' tokens are "non-transferrable
+  and restricted from use in DeFi" and go only to dedicated wallets (`docs/us`);
+  non-US accounts order from self-custodied wallets by EIP-155 permit; the
+  `DShare` contract's only transfer check is `TransferRestrictor`, a blacklist
+  (`requireNotRestricted` reverts only when `from` or `to` is blacklisted); and
+  the LayerZero bridging guide and the HyperCore wrapping guide are written for
+  holders moving their own tokens between chains and venues. So by the contract
+  and the guides, yes; the US page shows Dinari restricts per account where it
+  chooses to.
+
+### 22b. Where the tokens are, and where they trade (readings, 4 Nov 15:20-15:57 UTC)
+
+* **Chains** (`docs/blockchain`): Ethereum, Arbitrum One, Avalanche C-Chain,
+  Base, HyperEVM, HyperCore, Plume; Kinto and Blast deprecated. CoinGecko lists
+  276 Dinari tokens with their addresses per chain; the table for the nine 24/7
+  tickers is in `pm_scanner/dinari.py`. Checked on chain: the Arbitrum factory's
+  `DShareAdded` logs name 251 tokens; AAPL on Arbitrum (0xce38...c5a7) reads
+  symbol `AAPL`, 18 decimals, 639.6 tokens outstanding (about $226,000 at the
+  share price); SPCX on HyperEVM 12,858 tokens, 12,857 of them wrapped.
+* **AMM pools: none.** DexScreener's token-pairs lookup for all nine tokens on
+  Arbitrum, Base, Avalanche, Ethereum and HyperEVM returned no pair (the same
+  endpoint answered 29 pairs for USD+ on Base in the same minute). The Uniswap
+  v3 factories on the four EVM chains, asked for every pool of each token
+  against USDC, WETH and USD+ at the four fee tiers: none. CoinGecko's tickers
+  for AAPL, NVDA, TSLA and SPY name one venue, "dinari" (the primary market
+  itself: AAPL last 353.83 on 46 shares a day, NVDA 204.15 on 245, TSLA 388.74
+  on 32, SPY 766.19 on 1.8). The handoff's premise of thin pools on Arbitrum,
+  Base and Avalanche is not what the chains show on 4 Nov.
+* **The one secondary book is on HyperCore.** Hyperliquid's spot metadata lists
+  511 tokens. Reading `asset()` on every token's linked HyperEVM contract, one is
+  an ERC-4626 vault over a Dinari dShare: token 610 `SPCXD` ("SPCX.dw", wrapped
+  Space Exploration Technologies), pair `@465` against USDC. The HyperCore tokens
+  named AAPL, SPY, AMZN, META, QQQ and SPCX are another issuer's "dStock" series
+  (symbols `AAPLd` and so on, supplies of 3 to 18 tokens, books 17% to 160%
+  wide), and there are wrapped xStocks and "EQX" tokenized stocks beside them:
+  none of those is redeemable with Dinari and none is this study's object.
+* **The SPCXD book at 15:56 UTC** (regular session): bid 136.66, ask 136.78,
+  0.09% wide; the top five levels hold $357,076 of bids and $96,794 of asks;
+  mark 136.61; $247,275 traded in the day. Executable average for a buy: $200 at
+  136.780, $1,000 at 136.791; for a sell: $200 at 136.660, $1,000 at 136.636.
+  Dinari's own primary ticker on CoinGecko shows SPCX at 137.31 on 303 shares;
+  CoinGecko's lagging read of the HyperCore pair was 131.11 on 1,779 a day.
+* **Gas.** HyperEVM 1.36 gwei, HYPE $85.41: a full cycle at 700k units (the
+  docs' 200k for the HyperCore to HyperEVM credit, plus an unwrap and an order
+  permit at 250k each, my allowance) is $0.08. Arbitrum 0.02 gwei, Base 0.009,
+  Avalanche 2.5, Ethereum 2.4 (ETH $2,435): unused while there is no pool there.
+* **Hyperliquid fees.** Spot base tier, taker 0.070%, maker 0.040%, by rolling
+  14-day volume; no gas on HyperCore itself.
+
+### 22c. What answers from here
+
+* `docs.dinari.com`, `api.dexscreener.com`, `api.coingecko.com`,
+  `api.hyperliquid.xyz`, `rpc.hyperliquid.xyz`, and the public RPCs of
+  Arbitrum (`arb1.arbitrum.io`), Base (`mainnet.base.org`), Avalanche
+  (`api.avax.network`) and Ethereum (`ethereum-rpc.publicnode.com`) all answer.
+* `api.dinari.com` is refused by the proxy (502 at CONNECT) but is not the API:
+  the docs' environment page and the SDK name `api-enterprise.sbt.dinari.com`
+  (live) and `api-enterprise.sandbox.dinari.com`, both reachable, 401 without
+  a key. The headers are `X-API-Key-Id` and `X-API-Secret-Key`; the market-data
+  routes are `/api/v2/market_data/stocks/`, `.../{id}/current_quote` and
+  `.../{id}/current_price`. A sandbox key is free but prices the sandbox.
+* Quote hosts: `data.alpaca.markets`, `api.polygon.io`, `api.twelvedata.com`
+  and `finnhub.io` answer 401 without a key; Yahoo answers 429 and is not used.
+  Which feed a key unlocks is a property of the key, not the host: Alpaca's
+  free key serves the IEX feed (one exchange, real time), its SIP feed is the
+  paid plan; Polygon's free plan is delayed fifteen minutes. The collector
+  records the feed name and the quote's own timestamp on every row, so the lag
+  is a reading rather than an assumption. No key was supplied by the end of
+  this session; the record so far holds the book without a deviation.
+* The first thing the key must answer is whether SPCX has an exchange quote at
+  all: Dinari lists it as a stock on both session lists and its primary ticker
+  trades, but this study's one pair is SpaceX, and if the quote source has no
+  symbol for it the study has no primary reference and stops there, or runs
+  against Dinari's own API price with a `DINARI_API_KEY_ID`, which is a
+  different (and Dinari-defined) reference.
+
+### 22d. The collector (`python -m pm_scanner dinari`, module `pm_scanner/dinari.py`)
+
+Paper only. Every poll (30-60 s, `--poll`) it reads the SPCXD book, the
+exchange quote if a key is set, Dinari's quote and price if that key is set,
+HyperEVM gas and the HYPE price, and writes one row per symbol to
+`data/dinari/readings.jsonl` with the session (regular, extended, overnight,
+open, from the docs' calendar) and the hours to the next regular open. Per size
+$200, $500, $1,000 it prices the two cycles through the book:
+
+* `buy_redeem`: buy on the book (taker 0.07%), move to HyperEVM, unwrap, redeem
+  with Dinari whose market sell fills at the exchange **bid**, less $0.20 and
+  0.50% (the top of the FAQ's range; `--dinari-pct 0.0025` for the bottom) and
+  the cycle's gas;
+* `mint_sell`: pay Dinari, whose market buy fills at the exchange **ask** after
+  the same fees, wrap, move to HyperCore, sell into the bids (taker 0.07%),
+  less gas;
+
+and `capturable`, the dollars the book absorbs before the cycle stops paying.
+Taking Dinari's leg at the touch is the "half the quote spread" of the
+handoff, applied on the side the leg actually crosses. Every hour it re-runs
+discovery (HyperCore tokens whose vault asset is a 24/7 dShare; DexScreener
+pairs for the nine tokens on Arbitrum, Base and Avalanche), so a listing or a
+pool that appears during the study is read from then on. `--report` counts, per
+symbol, size and cycle: readings, readings with a quote, in the regular session,
+net-positive readings, events (positive readings less than five minutes apart
+merged), minutes per event, median and best net, median and largest capturable
+dollars, the lock-up hours (hours to the next regular open plus the docs' 30
+minutes), and the exit: each event's cycle re-priced with its Dinari leg read
+at the first row at or past the lock-up, its worst value being the worst
+single-cycle loss. `scripts/dinari_collect.sh` runs one US session and commits
+the record; its cron line is inside. Tests in `tests/test_dinari.py` on a saved
+book (`tests/fixtures/dinari_spcxd_l2book_2026-11-04.json`).
+
+What the arithmetic needs before anything is positive, at the 4 Nov costs: the
+book's ask under the exchange bid (or its bid over the ask) by more than 0.57%
+plus $0.28 a trade, which is 0.71% on $200 and 0.60% on $1,000, on a book that
+is itself 0.09% wide. A positive reading therefore needs the book to lag a move
+in the share of at least $0.85 at $137 inside the 30-60 seconds between polls,
+or someone to post a stale quote of that size.
+
+### 22e. Pre-registered prediction (4 Nov 2026, before the first scored reading)
+
+The user's prediction, recorded as stated: net-positive deviations a few times
+a week, tens of dollars each, mostly eaten by gas and Dinari's minimum fee. In
+the collector's terms, over one to two weeks of US sessions at a 45-second
+poll: `events` of 2-5 a week per cycle at the $1,000 size, `net med` of $10-30,
+`capt med` under $2,000, and with gas at $0.08 and the flat fee at $0.20 the
+costs that eat the rest are Dinari's 0.50% and the taker fee, not the
+minimum fee. My own numbers against that, written now so the record can
+disagree with me: on the 4 Nov book (0.09% wide, $97,000-$357,000 in the top
+five levels, $247,000 a day) I expect fewer than one event a week at any size,
+`net med` under $5 when there is one, `capt med` of a few hundred dollars, and
+the exit column to turn most of them negative, because a 0.6% lag in a book
+that deep and that tight is a lag the market makers on it are paid to close
+inside the poll. The budget for the study is $1,000 and nothing is spent on it
+until the report is read. If the quote key shows no exchange symbol for SPCX,
+the result is "no primary reference" and that is the result.
+
 ## Sources
 
 * Polymarket fees: [Help Center: Trading Fees](https://help.polymarket.com/en/articles/13364478-trading-fees), [Start Polymarket fee guide](https://startpolymarket.com/learn/polymarket-fees/), [Crypticorn fee breakdown](https://www.crypticorn.com/polymarket-fees-explained/)
@@ -4034,3 +4232,4 @@ is what will say which quarter this one resembles. Nothing was changed.
 * Section 19: Gamma `/series?slug=` and `/events?series_id=&closed=` for the 44 recurring series (events saved 1 Oct 2026; the trimmed offline fixture is `tests/fixtures/counts_events.json`); market rule texts quoted from the events' descriptions. Upstream feeds named: [USGS FDSN event web service](https://earthquake.usgs.gov/fdsnws/event/1/) (`query?format=csv&starttime=&minmagnitude=`), [IMF PortWatch](https://portwatch.imf.org/) (daily chokepoint transit calls), [SPC storm reports](https://www.spc.noaa.gov/climo/reports/) (`YYMMDD_rpts_torn.csv`) and the [NCEI tornado time series](https://www.ncei.noaa.gov/access/monitoring/tornadoes/time-series), [Wikimedia pageviews API](https://wikimedia.org/api/rest_v1/#/Pageviews%20data) and Mestyán, Yasseri, Kertész (2013), [Early Prediction of Movie Box Office Success Based on Wikipedia Activity Big Data](https://doi.org/10.1371/journal.pone.0071226), [Copernicus Climate Pulse](https://pulse.climate.copernicus.eu/) (ERA5 daily global temperature) and the [GISTEMP table](https://data.giss.nasa.gov/gistemp/tabledata_v4/GLB.Ts+dSST.txt), [USDA AMS Egg Markets Overview](https://www.ams.usda.gov/market-news/egg-market-news-reports) and [FRED APU0000708111](https://fred.stlouisfed.org/series/APU0000708111), [CDC FluView / FluSurv-NET](https://www.cdc.gov/fluview/index.html), [NHSN hospital respiratory data](https://data.cdc.gov/) and [WastewaterSCAN](https://data.wastewaterscan.org/), [SEC EDGAR full-text search](https://efts.sec.gov/LATEST/search-index) (424B4 filings) and [Jay Ritter's IPO data](https://site.warrington.ufl.edu/ritter/ipo-data/), [Factbase](https://factba.se/) (White House daily guidance archive), xtracker.polymarket.com "Export Data" (per tracked account). Public Truth Social archive checked and found to have a gap from October 2025 to April 2026: [stiles/trump-truth-social-archive](https://github.com/stiles/trump-truth-social-archive). Headroom report in `data/headroom_2026-10-01.txt`. Section 19e: per-market `closedTime` / `umaEndDate` from the same Gamma events (the early NO resolutions of count brackets), trade tapes from data-api `/trades`; reports and re-scorable rows in `data/crossings_2026-10-01/`.
 * Section 21f: Page, L. and Clemen, R. T., "Do prediction markets produce well-calibrated probability forecasts?", Economic Journal 123 (568), 2013, 491-513 ([Duke, author copy](https://people.duke.edu/~clemen/bio/Published%20Papers/45.PredictionMarkets-Page&Clemen-EJ-2013.pdf); 1,787 Intrade markets, the favourite-longshot bias growing with time to expiry, and the no-interest-on-parked-money mechanism); the 2026 Polymarket calibration database on arXiv ([2606.04217](https://arxiv.org/abs/2606.04217): 188,509 resolved binary markets, November 2022 to December 2025, Brier skill 0.398, longshots overpriced and favourites underpriced; read from the search summary, the host is not reachable from here); [Empirical calibration of Polymarket: analysis of 7,661 markets](https://www.lesswrong.com/posts/Hruc6Gwo3vBZFGb6v/empirical-calibration-of-polymarket-analysis-of-7-661) (extremes well calibrated, mid-range mispriced). Data: Gamma `/events?closed=true&end_date_min=&end_date_max=&exclude_tag_id=102127` by day (offset cap about 2,000; `tag_id=21` for crypto, the `finance` tag for the stock ladders, by week back to August 2025); CLOB `/prices-history?interval=max&fidelity=1440` per market (answers for markets closed a year ago); data-api `/trades?market=&limit=10000&offset=` (newest first, offsets past 10,000 answered). Reports in `data/tails_2026-10-07.txt` (tape and sample closes), `data/tails_closes_*_2026-10-07.txt` (the daily-close census per group), `data/tails_frozen_60d_2026-10-07.txt` (the discarded frozen-field shortcut).
 * Section 21g: the paper record `data/paper/snapshots.jsonl` and scores `data/paper/score_<date>.txt`, written by `python -m pm_scanner paper` (Gamma `/events?closed=false&active=true&end_date_min=&end_date_max=&exclude_tag_id=102127`, CLOB `POST /books`, Gamma `/markets?condition_ids=` for resolutions); `scripts/paper_nightly.sh`.
+* Section 22: Dinari docs (14 Oct 2026 pages, read as `.md`): [24/7 Tradable Assets](https://docs.dinari.com/docs/24-7-trading), [24/5 Tradable Assets](https://docs.dinari.com/docs/245-tradable-assets), [Trading Hours](https://docs.dinari.com/docs/trading-hours), [Partner Fees](https://docs.dinari.com/docs/fees), [Restrictions](https://docs.dinari.com/docs/restrictions), [FAQs](https://docs.dinari.com/docs/faqs), [What are dShares](https://docs.dinari.com/docs/what-is-dshare), [Pricing & Quotes](https://docs.dinari.com/docs/pricing-quotes), [Order Types](https://docs.dinari.com/docs/order-type), [Placing Orders](https://docs.dinari.com/docs/placing-orders), [US Customers](https://docs.dinari.com/docs/us), [Blockchain](https://docs.dinari.com/docs/blockchain), [Bridging](https://docs.dinari.com/docs/dshare-bridging-guide), [Hyperliquid](https://docs.dinari.com/docs/hyperliquid), [Wrapping](https://docs.dinari.com/docs/wrapping), [Environment](https://docs.dinari.com/reference/environments); contracts [dinaricrypto/sbt-contracts](https://github.com/dinaricrypto/sbt-contracts) (`releases/`, `src/DShare.sol`, `src/TransferRestrictor.sol`, `src/orders/OrderProcessor.sol`, `src/common/FeeLib.sol`) and the [Python SDK client](https://github.com/dinaricrypto/dinari-api-sdk-python); token addresses from CoinGecko `/coins/list?include_platform=true` and `/coins/{id}/tickers`; DexScreener `/token-pairs/v1/{chain}/{address}`; Uniswap v3 factory `getPool` on Arbitrum, Base, Avalanche, Ethereum; Hyperliquid `info` (`spotMeta`, `spotMetaAndAssetCtxs`, `l2Book`, `allMids`) and [fees](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/fees), [HyperCore <> HyperEVM transfers](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/hyperevm/hypercore-less-than-greater-than-hyperevm-transfers); HyperEVM RPC `rpc.hyperliquid.xyz/evm`. Record in `data/dinari/readings.jsonl`, reports `data/dinari/report_<date>.txt`.
