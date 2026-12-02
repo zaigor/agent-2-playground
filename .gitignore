@@ -11,3 +11,4 @@ dist/
 *.pem
 scan-*.json
 data/affect/run.log
+data/affect/history.jsonl
