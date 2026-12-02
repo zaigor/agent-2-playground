@@ -10,3 +10,4 @@ dist/
 *.key
 *.pem
 scan-*.json
+data/affect/run.log
