@@ -4538,6 +4538,42 @@ traded $10,000 or more. That is the shape of an edge that was found and competed
 where there is a book, and survives where there is none to take it from. The affect
 question that started section 23 stays answered: no. No money moves on any of this.
 
+### 23d. Settling it from the trade tape instead of waiting for March (2 Dec, late; registered before any trade is pulled)
+
+The one open question from 23c is what a NO buyer actually paid, which daily closes
+cannot say. The public trade tape can: data-api v2 `/trades?condition=` keeps every
+fill of a closed market with the taker's side. (v1 was retired; v2 has no date filter
+for a market, so each tape is walked newest-first back to the entry.) This replaces the
+wait for the nightly paper leg if it gives a clear answer.
+
+**The rule, written before the pull.**
+
+* Trades: the registered cell of 23b on the holdout (30 days before the scheduled end,
+  YES close 30-70c), rebuilt from the same daily closes. The container was rebuilt and
+  the git-ignored histories were lost, so they are pulled again first.
+* The price paid: among the taker fills in the 72 hours centred on the entry moment,
+  those that buy NO (taker BUY of the NO token at q, or taker SELL of the YES token at
+  p, read as q = 1 - p). The trade's price is the size-weighted mean q of those fills.
+* No such fill in the window: the market counts as not buyable. It is left out of the
+  P&L and its share is reported.
+* A tape longer than 60 pages (60,000 fills) back to the entry is not walked; that
+  market is priced at the close plus 1c and flagged.
+* P&L per NO share: 1 if NO wins, less q, less the fee 0.01 x q x (1 - q), which is
+  today's politics taker rate applied to every year (the election rate 0.05 is shown
+  beside it).
+* **Deciding cell: trades entered on or after 1 January 2026**, since the question is
+  about now. Errors clustered by event.
+* **Decision.** Net above zero by 2 standard errors: a live test is proposed to the
+  user. Net at or below zero: the line is closed and the nightly paper leg is not run.
+  In between: the paper leg runs nightly from this container until 150 resolved buys or
+  31 March 2027, as registered in 23c.
+* Shown beside it, deciding nothing: all years, 2025 entries, volume under and over
+  $10k, the share not buyable, and the gap between q and 1 - close.
+
+Known tilt: a fill happens when the taker liked the price, so q is somewhat kinder than
+a price met at a random moment. What I expect: net between -1c and +2c in the deciding
+cell, which would land in "in between" or "closed".
+
 ## Sources
 
 * Polymarket fees: [Help Center: Trading Fees](https://help.polymarket.com/en/articles/13364478-trading-fees), [Start Polymarket fee guide](https://startpolymarket.com/learn/polymarket-fees/), [Crypticorn fee breakdown](https://www.crypticorn.com/polymarket-fees-explained/)
