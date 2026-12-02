@@ -49,3 +49,24 @@ def test_verdict_follows_the_registered_rule():
     assert verdict(-0.030, 0.016, 0.010) == "inconclusive"
     assert verdict(-0.010, 0.016, -0.010) == "refuted"
     assert verdict(-0.035, 0.016, -0.001) == "inconclusive"
+
+
+def test_candidates_and_fill_follow_the_registered_window_band_and_ask():
+    from pm_scanner.fade import candidates, fill, paper_score
+    now = END - 30 * DAY
+    iso = "2027-01-15T08:00:00Z"  # END
+    def mk(i, q, bid, ask, end=iso):
+        return {"id": i, "question": q, "endDate": end, "bestBid": bid, "bestAsk": ask, "conditionId": "c" + i, "volumeNum": 20000, "feeSchedule": {"rate": 0.01}}
+    ev = {"id": "1", "title": "E", "markets": [mk("a", "Will the budget pass by January 15?", 0.44, 0.46), mk("b", "Will Trump sign it by January 15?", 0.44, 0.46),
+                                                   mk("c", "Will the budget pass by January 15 again?", 0.80, 0.82), mk("d", "Will the vote happen?", 0.30, 0.50),
+                                                   mk("e", "Will it pass later?", 0.44, 0.46, end="2027-03-15T08:00:00Z")]}
+    got = candidates([ev], now)
+    assert [c["market_id"] for c in got] == ["a", "d"]
+    assert candidates([ev], now, seen_ids={"a"})[0]["market_id"] == "d"
+    a = fill(got[0], 500.0)
+    assert a["leg"] == "buy_no" and a["no_ask"] == 0.56 and abs(a["shares"] - 20 / 0.56) < 0.01 and abs(a["fee_share"] - 0.01 * 0.56 * 0.44) < 1e-5
+    d = fill(got[1], 500.0)
+    assert d["leg"] == "record"  # the NO ask is 10c from the mid
+    assert fill(got[0], 0.0)["leg"] == "record"
+    text = paper_score([a, d], {"ca": {"y": 0}, "cd": {"y": 1}})
+    assert "1 paper buys" in text and "+43.75" in text

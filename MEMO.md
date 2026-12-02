@@ -4446,6 +4446,98 @@ the holdout confirms overall but that cell is within one error of zero, the resu
 search the same hour (sources at the end of 23c) points the same way: the published
 calibration sets that find a YES lean find it in thin or stale prices.
 
+### 23c. The holdout (2 Dec, night): confirmed in the record, mostly gone where one can trade, and a paper leg to settle the rest
+
+**The registered result.** `python -m pm_scanner fade` over the 11,070 holdout histories
+(`data/fade_2026-12-02.txt`). Neutral one-off politics, YES at 30-70c thirty days before
+the scheduled end, NO at one minus the close plus 2c:
+
+| cell | markets | events | bias, c | NO P&L, c a share |
+|---|---|---|---|---|
+| **registered: all** | 861 | 622 | **-5.85 ± 1.65** | +3.85 ± 1.65 |
+| **registered beside it: volume $10k or more** | 595 | 444 | -3.88 ± 1.85 | +1.88 ± 1.85 |
+| volume under $10k | 266 | 211 | -10.25 ± 2.95 | +8.25 |
+
+By the rule written in 23b this is **confirmed**: the bias is negative by 3.5 errors and the
+trade is positive after 2c. I predicted -3c and "inconclusive"; the holdout came in at
+almost the sample's figure. NO won 523 of 861 (61%) at a mean YES price of 45.1c; the mean
+lock is 36 days, +6.2% a trade, 0.17% a day locked. The $10k cell is not within one error
+of zero, so by 23b's wording the paper leg follows, but its net figure is one error from
+nothing.
+
+**Beside it (registered as deciding nothing):** 60 days -7.2 ± 1.9, 45 days -5.1 ± 2.0,
+21 days -5.0 ± 1.7, 14 days -2.5 ± 1.3, 7 days -2.2 ± 2.0: it fades towards the end. The
+10-30c band -0.4 ± 0.9 and the 70-90c band -1.0 ± 2.3: it is a mid-band thing only.
+Deadline wording ("by", "before", "in 2026", "through") -11.4 ± 3.1 against -3.7 ± 2.0
+for the rest; stand-alone questions -11.2 ± 4.0 against -4.2 ± 1.7 for multi-candidate.
+One value per event -3.9 ± 1.7. Earlier half by entry date (before 5 Sep 2026) -9.3 ± 2.7,
+later half -2.8 ± 1.9.
+
+**Looked at after the result (not registered, exploratory):**
+
+- *It is decaying.* By entry quarter in the holdout: 2025 Q3 -11.9 ± 6.7, 2025 Q4
+  -17.6 ± 8.0, 2026 Q1 -6.7 ± 7.2, Q2 -5.9 ± 4.4, Q3 -2.7 ± 2.3, Q4 -4.2 ± 2.4.
+- *In 2026 it is not in the markets with volume.* Volume $10k or more, entered in 2026:
+  -1.5 ± 1.9 (486 markets), which is -0.5c after the 2c. With deadline wording as well:
+  -0.9 ± 4.6 (109). What is left in 2026 is in markets under $10k: deadline wording
+  entered since June, any volume, -12.0 ± 3.6 (130).
+- *By price:* 30-40c -8.0 ± 2.3, 40-50c -10.1 ± 3.8, 50-60c +2.4 ± 4.0, 60-70c -3.2 ± 4.5.
+  The overpricing is in YES below 50c: an unlikely-but-plausible thing that then does
+  not happen.
+- *The trade's bad case.* The 58 markets that closed before their scheduled end (the
+  thing happened early) cost the NO buyer 20c a share; they are in the totals above.
+
+**What other people found (searched 2 Dec; none peer-reviewed).** The closest match:
+a LessWrong analysis of 16 Nov 2026 of 3,742 Polymarket "default-NO" questions, log-odds
+shift -0.42 (a 50c YES came in about 40%), measured a week after opening, and near zero
+for scheduled events such as elections. Against it, pooled calibration sets (Koroleva,
+18,157 markets; carol-747; PDiTO; Le, arXiv 2602.19520) find mid-band returns
+indistinguishable from zero, or a YES lean only in thin or stale prices. On Kalshi, Becker
+(72M trades) finds NO beating YES mostly at the extremes, and makers capturing the edge
+from 2024 on. The one public always-NO bot (Crispin, April 2026) has published no profit.
+Two traps those authors name apply here: a floor on *final* volume selects markets that
+became interesting, and a resolved-only sample over-weights early resolutions in recent
+months. Links are under Sources.
+
+**The fee, read from the book of record.** Gamma's `feeSchedule.rate` on live markets,
+2 Dec: politics 0.01, elections 0.05, geopolitics 0 (the table in section 1 says 0.04 for
+politics; that was September). At 50c that is 0.25c, 1.25c and nothing. The 2c of cost in
+the test is the spread, not the fee.
+
+**Whether the price was ever there.** This is the open question and the record cannot
+answer it. A daily close in a market that traded $5,000 in its life is a last trade or a
+midpoint between two resting quotes. Tonight's reading of the live book makes the point:
+of 38 neutral one-off politics markets 28-32 days from their end with a YES mid of 30-70c,
+21 have a NO ask more than 5c from the mid, and nine of those ask 84c to 99.9c for NO on a
+"mid" near 50c. Their closes would have entered the backtest at 30-70c.
+
+**So, the paper leg (registered now, before any of it resolves).**
+`python -m pm_scanner fade --snapshot --score-paper` (record in `data/fade/snapshots.jsonl`,
+run nightly by `scripts/paper_nightly.sh` beside 21g's reading; no key, no money).
+
+- *Reading.* Each night, every open politics market, neutral, not a ladder, whose
+  scheduled end is 28-32 days away and whose YES mid is 30-70c, the first night it
+  qualifies and never again. No volume floor: the volume at entry is written down, which
+  removes the final-volume trap.
+- *Fill.* `buy_no`: NO at its ask (one minus the YES bid, from the CLOB book), $20 or the
+  size resting there, when that ask is within 5c of the mid. Otherwise `record`.
+- *Score.* Gamma's resolution; per share `(1 - y) - ask - rate x ask x (1 - ask)`;
+  errors clustered by event. Cells: all buys (the registered one), volume at entry over
+  and under $10k, deadline wording and the rest.
+- *Decision.* At 150 resolved buys or on 31 March 2027, whichever is first. A small live
+  test is proposed only if the net figure is above zero by two errors. At or under zero,
+  the line is closed. Between, it runs one more quarter and no further.
+- *Expected.* About two buys a night, so the count arrives in March. The 2026 record in
+  markets with volume says about zero after cost; I expect +1c ± 2.5 and no live test.
+
+First reading, 2 Dec 14:14 UTC: 38 markets read, 17 paper buys.
+
+**Where this leaves the idea.** "Nothing ever happens" was real on Polymarket politics in
+2025 at about 10c, is about 3-4c across 2026, and in 2026 is not visible in markets that
+traded $10,000 or more. That is the shape of an edge that was found and competed away
+where there is a book, and survives where there is none to take it from. The affect
+question that started section 23 stays answered: no. No money moves on any of this.
+
 ## Sources
 
 * Polymarket fees: [Help Center: Trading Fees](https://help.polymarket.com/en/articles/13364478-trading-fees), [Start Polymarket fee guide](https://startpolymarket.com/learn/polymarket-fees/), [Crypticorn fee breakdown](https://www.crypticorn.com/polymarket-fees-explained/)
@@ -4471,3 +4563,4 @@ calibration sets that find a YES lean find it in thin or stale prices.
 * Section 21f: Page, L. and Clemen, R. T., "Do prediction markets produce well-calibrated probability forecasts?", Economic Journal 123 (568), 2013, 491-513 ([Duke, author copy](https://people.duke.edu/~clemen/bio/Published%20Papers/45.PredictionMarkets-Page&Clemen-EJ-2013.pdf); 1,787 Intrade markets, the favourite-longshot bias growing with time to expiry, and the no-interest-on-parked-money mechanism); the 2026 Polymarket calibration database on arXiv ([2606.04217](https://arxiv.org/abs/2606.04217): 188,509 resolved binary markets, November 2022 to December 2025, Brier skill 0.398, longshots overpriced and favourites underpriced; read from the search summary, the host is not reachable from here); [Empirical calibration of Polymarket: analysis of 7,661 markets](https://www.lesswrong.com/posts/Hruc6Gwo3vBZFGb6v/empirical-calibration-of-polymarket-analysis-of-7-661) (extremes well calibrated, mid-range mispriced). Data: Gamma `/events?closed=true&end_date_min=&end_date_max=&exclude_tag_id=102127` by day (offset cap about 2,000; `tag_id=21` for crypto, the `finance` tag for the stock ladders, by week back to August 2025); CLOB `/prices-history?interval=max&fidelity=1440` per market (answers for markets closed a year ago); data-api `/trades?market=&limit=10000&offset=` (newest first, offsets past 10,000 answered). Reports in `data/tails_2026-10-07.txt` (tape and sample closes), `data/tails_closes_*_2026-10-07.txt` (the daily-close census per group), `data/tails_frozen_60d_2026-10-07.txt` (the discarded frozen-field shortcut).
 * Section 21g: the paper record `data/paper/snapshots.jsonl` and scores `data/paper/score_<date>.txt`, written by `python -m pm_scanner paper` (Gamma `/events?closed=false&active=true&end_date_min=&end_date_max=&exclude_tag_id=102127`, CLOB `POST /books`, Gamma `/markets?condition_ids=` for resolutions); `scripts/paper_nightly.sh`.
 * Section 22: Dinari docs (14 Oct 2026 pages, read as `.md`): [24/7 Tradable Assets](https://docs.dinari.com/docs/24-7-trading), [24/5 Tradable Assets](https://docs.dinari.com/docs/245-tradable-assets), [Trading Hours](https://docs.dinari.com/docs/trading-hours), [Partner Fees](https://docs.dinari.com/docs/fees), [Restrictions](https://docs.dinari.com/docs/restrictions), [FAQs](https://docs.dinari.com/docs/faqs), [What are dShares](https://docs.dinari.com/docs/what-is-dshare), [Pricing & Quotes](https://docs.dinari.com/docs/pricing-quotes), [Order Types](https://docs.dinari.com/docs/order-type), [Placing Orders](https://docs.dinari.com/docs/placing-orders), [US Customers](https://docs.dinari.com/docs/us), [Blockchain](https://docs.dinari.com/docs/blockchain), [Bridging](https://docs.dinari.com/docs/dshare-bridging-guide), [Hyperliquid](https://docs.dinari.com/docs/hyperliquid), [Wrapping](https://docs.dinari.com/docs/wrapping), [Environment](https://docs.dinari.com/reference/environments); contracts [dinaricrypto/sbt-contracts](https://github.com/dinaricrypto/sbt-contracts) (`releases/`, `src/DShare.sol`, `src/TransferRestrictor.sol`, `src/orders/OrderProcessor.sol`, `src/common/FeeLib.sol`) and the [Python SDK client](https://github.com/dinaricrypto/dinari-api-sdk-python); token addresses from CoinGecko `/coins/list?include_platform=true` and `/coins/{id}/tickers`; DexScreener `/token-pairs/v1/{chain}/{address}`; Uniswap v3 factory `getPool` on Arbitrum, Base, Avalanche, Ethereum; Hyperliquid `info` (`spotMeta`, `spotMetaAndAssetCtxs`, `l2Book`, `allMids`) and [fees](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/fees), [HyperCore <> HyperEVM transfers](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/hyperevm/hypercore-less-than-greater-than-hyperevm-transfers); HyperEVM RPC `rpc.hyperliquid.xyz/evm`. Record in `data/dinari/readings.jsonl`, reports `data/dinari/report_<date>.txt`.
+- Section 23c, read 2 Dec 2026 through a search agent (summaries, not the full papers): https://www.lesswrong.com/posts/zu3YnojJ8dXWzxmWd/manifold-and-polymarket-are-biased-against-nothing-ever-1 ; https://www.jbecker.dev/research/prediction-market-microstructure ; https://blog.korolevalab.com/blog/2026/polymarket-accuracy/ ; https://github.com/carol-747/polymarket-calibration ; https://github.com/PDiTO/pm-calibration ; https://arxiv.org/abs/2602.19520 ; https://protos.com/this-bot-only-bets-no-on-polymarket-and-its-creator-keeps-losing-money/ ; https://docs.polymarket.com/trading/fees

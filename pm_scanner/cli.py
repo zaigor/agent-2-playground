@@ -904,6 +904,9 @@ def build_parser() -> argparse.ArgumentParser:
     fd.add_argument("--cost", type=float, default=0.02, help="added to the NO price, per share (registered: 0.02)")
     fd.add_argument("--days", type=int, default=30, help="days before the scheduled end (registered: 30)")
     fd.add_argument("--fixtures", type=Path, default=None, help="unused here")
+    fd.add_argument("--snapshot", action="store_true", help="the paper leg (memo 23c): read tonight's markets 28-32 days from their scheduled end, write a paper buy of NO at its ask, append to <paper-dir>/snapshots.jsonl")
+    fd.add_argument("--score-paper", action="store_true", help="the paper leg: score the record against Gamma's resolutions")
+    fd.add_argument("--paper-dir", type=Path, default=Path("data/fade"), help="where the paper leg's record lives")
     dn = sub.add_parser("dinari", help="paper study of Dinari dShares (memo section 22, no money, no account): the HyperCore book of the one Dinari-backed token that trades anywhere against the exchange quote, read every poll during US hours; net of fees, gas and the quote's touch; then a report")
     dn.add_argument("--collect", action="store_true", help="poll the book, quote and gas and append readings to <dir>/readings.jsonl")
     dn.add_argument("--report", action="store_true", help="read the record back: how often each cycle is net positive, dollars per event, lock-up hours, worst exit")
@@ -1047,6 +1050,51 @@ def _run_affect(args, source) -> int:
 def _run_fade(args, source) -> int:
     from .fade import load, render
 
+    if args.snapshot or args.score_paper:
+        import json as _json
+        from .fade import candidates, fetch_open_politics, fill, paper_score
+        from .paper import gamma_resolutions
+        from .affect import read_jsonl as _read
+        args.paper_dir.mkdir(parents=True, exist_ok=True)
+        record_path = args.paper_dir / "snapshots.jsonl"
+        record = _read(record_path) if record_path.exists() else []
+        now = utcnow()
+        try:
+            if args.snapshot:
+                events = fetch_open_politics(source.http)
+                cands = candidates(events, now.timestamp(), seen_ids={r["market_id"] for r in record})
+                toks = {}
+                for c in cands:
+                    try:
+                        c["yes_token"] = _json.loads(c.pop("tokens") or "[]")[0]
+                    except Exception:  # noqa: BLE001
+                        c.pop("tokens", None)
+                    if c.get("yes_token"):
+                        toks[c["market_id"]] = c["yes_token"]
+                books = source.poly_books(list(toks.values())) if toks else {}
+                new = []
+                for c in cands:
+                    bk = books.get(c.get("yes_token") or "")
+                    bb = bk.best_bid if bk else None
+                    if bb is not None:  # the book's own touch, read a moment after Gamma's
+                        c["yes_bid"] = bb.price
+                    new.append(fill(c, bb.size if bb else None))
+                with record_path.open("a") as fh:
+                    for r in new:
+                        fh.write(_json.dumps(r) + "\n")
+                record += new
+                print(f"{now:%Y-%m-%d %H:%M}Z fade snapshot: {len(events)} open politics events, {len(new)} new markets in the window, {sum(1 for r in new if r['leg'] == 'buy_no')} paper buys of NO")
+                for r in new:
+                    print(f"  {r['leg']:7s} NO ask {100 * r['no_ask']:5.1f}c  depth {r['depth']:8,.0f}  vol ${r['volume']:>10,.0f}  {r['days_to_end']:4.1f}d  {r['question'][:70]}")
+            if args.score_paper:
+                res = gamma_resolutions(source.http, [r.get("condition_id") for r in record])
+                text = paper_score(record, res)
+                print(text)
+                (args.paper_dir / f"score_{now:%Y-%m-%d}.txt").write_text(text + "\n")
+        except Exception as exc:  # noqa: BLE001
+            print(f"fade paper leg failed: {exc}", file=sys.stderr)
+            return 2
+        return 0
     rows, meta, seen, hold = load(args.dir)
     ids_path = args.dir / "holdout_ids.txt"
     ids = {x.strip() for x in ids_path.read_text().split() if x.strip()} if ids_path.exists() else set()

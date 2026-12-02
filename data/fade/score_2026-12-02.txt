@@ -1,0 +1,9 @@
+FADE PAPER LEG (memo 23c): 38 markets read, 17 paper buys of NO, 0 resolved
+
+  cell                               n events   NO won     net c/share  $ on stake
+  buy_no (registered)                0
+    volume at entry >= $10k          0
+    volume at entry < $10k           0
+    deadline wording                 0
+    other wording                    0
+  record only (ask far from mid)     0

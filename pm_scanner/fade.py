@@ -170,3 +170,105 @@ def render(rows: list[dict], meta: dict[str, dict], hist: dict[str, list], *, ti
         wins = sum(1 for t in main if t.y == 0)
         out.append(f"  NO won {wins} of {n} ({100 * wins / n:.0f}%); mean YES price {100 * sum(t.p for t in main) / n:.1f}c")
     return "\n".join(out)
+
+
+# ---------------------------------------------------------------- the paper leg (memo 23c)
+GAMMA_URL = "https://gamma-api.polymarket.com"
+POLITICS_TAG_ID = "2"
+WINDOW_DAYS = (28.0, 32.0)  # a market is read the first night it sits in this window; one reading per market
+MAX_ASK_OVER_MID = 0.05  # a NO ask further than this from the mid is recorded, not bought
+STAKE = 20.0
+
+
+def fetch_open_politics(http, *, page_size: int = 100, max_pages: int = 400) -> list[dict[str, Any]]:
+    """Every open politics event on Gamma, raw."""
+    out: dict[str, dict[str, Any]] = {}
+    for page in range(max_pages):
+        data = http.get_json(f"{GAMMA_URL}/events", {"tag_id": POLITICS_TAG_ID, "closed": "false", "active": "true", "limit": page_size, "offset": page * page_size, "order": "id", "ascending": "true"})
+        items = data if isinstance(data, list) else []
+        for ev in items:
+            if isinstance(ev, dict) and ev.get("id") is not None:
+                out.setdefault(str(ev["id"]), ev)
+        if len(items) < page_size:
+            break
+    return list(out.values())
+
+
+def _f(x: Any) -> float | None:
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return None
+
+
+def candidates(events: Iterable[dict[str, Any]], now_ts: float, *, window: tuple[float, float] = WINDOW_DAYS, seen_ids: set[str] | None = None) -> list[dict[str, Any]]:
+    """Tonight's new readings: neutral one-off politics markets whose scheduled end is `window` days away and
+    whose YES mid is 30-70c, with the NO side's ask as Gamma shows it (1 - YES bid)."""
+    from .affect import label_politics
+
+    seen_ids = seen_ids or set()
+    out = []
+    for ev in events:
+        for m in ev.get("markets") or []:
+            mid_ = str(m.get("id"))
+            if mid_ in seen_ids or m.get("closed") or not m.get("acceptingOrders", True):
+                continue
+            end = _ts(m.get("endDate"))
+            if end is None:
+                continue
+            days = (end - now_ts) / 86400.0
+            if not (window[0] <= days < window[1]):
+                continue
+            q = m.get("question") or ""
+            if SERIES_Q.search(q) or label_politics(q)[0] != "neutral":
+                continue
+            bid, ask = _f(m.get("bestBid")), _f(m.get("bestAsk"))
+            if bid is None or ask is None or bid <= 0 or ask >= 1 or ask < bid:
+                continue
+            mid = (bid + ask) / 2
+            if not (0.30 <= mid < 0.70):
+                continue
+            fee = _f((m.get("feeSchedule") or {}).get("rate")) or 0.0
+            out.append({"ts": int(now_ts), "market_id": mid_, "condition_id": m.get("conditionId"), "yes_token": None, "question": q, "event": ev.get("title") or "", "end": m.get("endDate"),
+                        "days_to_end": round(days, 2), "yes_bid": bid, "yes_ask": ask, "volume": _f(m.get("volumeNum")) or 0.0, "liquidity": _f(m.get("liquidityNum")) or 0.0,
+                        "fee_rate": fee, "neg_risk": bool(m.get("negRisk")), "deadline": bool(DEADLINE_Q.search(q)), "tokens": m.get("clobTokenIds")})
+    return out
+
+
+def fill(row: dict[str, Any], yes_bid_size: float | None, *, stake: float = STAKE) -> dict[str, Any]:
+    """The paper buy of NO at its ask (1 - YES bid), cut to the size resting there; `leg` is 'buy_no' when
+    the ask is within MAX_ASK_OVER_MID of the mid, else 'record'."""
+    no_ask = 1.0 - row["yes_bid"]
+    mid_no = 1.0 - (row["yes_bid"] + row["yes_ask"]) / 2
+    depth = yes_bid_size if yes_bid_size is not None else 0.0
+    shares = min(stake / no_ask, depth) if depth > 0 else 0.0
+    leg = "buy_no" if (no_ask - mid_no) <= MAX_ASK_OVER_MID + 1e-9 and shares > 0 else "record"
+    fee = row["fee_rate"] * no_ask * (1.0 - no_ask)
+    return {**row, "no_ask": round(no_ask, 4), "depth": depth, "shares": round(shares, 2), "fee_share": round(fee, 5), "leg": leg}
+
+
+def paper_score(record: list[dict[str, Any]], resolutions: dict[str, dict[str, Any]]) -> str:
+    first: dict[str, dict[str, Any]] = {}
+    for r in record:
+        first.setdefault(r["market_id"], r)
+    rows = list(first.values())
+    done = [(r, resolutions[r["condition_id"]]["y"]) for r in rows if r.get("condition_id") in resolutions and resolutions[r["condition_id"]].get("y") is not None]
+    out = [f"FADE PAPER LEG (memo 23c): {len(rows)} markets read, {sum(1 for r in rows if r['leg'] == 'buy_no')} paper buys of NO, {len(done)} resolved", "",
+           f"  {'cell':30s} {'n':>5s} {'events':>6s}  {'NO won':>7s}  {'net c/share':>14s}  {'$ on stake':>10s}"]
+
+    def line(name: str, sel: list[tuple[dict[str, Any], int]]) -> str:
+        n, g, mu, se = clustered((((1 - y) - r["no_ask"] - r["fee_share"]), r["event"]) for r, y in sel)
+        if n == 0:
+            return f"  {name:30s}     0"
+        wins = sum(1 for _, y in sel if y == 0)
+        dollars = sum(r["shares"] * ((1 - y) - r["no_ask"] - r["fee_share"]) for r, y in sel)
+        return f"  {name:30s} {n:5d} {g:6d}  {100 * wins / n:6.0f}%  {100 * mu:+6.2f} ± {100 * se:4.2f}  {dollars:+10.2f}"
+
+    buys = [(r, y) for r, y in done if r["leg"] == "buy_no"]
+    out.append(line("buy_no (registered)", buys))
+    out.append(line("  volume at entry >= $10k", [(r, y) for r, y in buys if r["volume"] >= 10_000]))
+    out.append(line("  volume at entry < $10k", [(r, y) for r, y in buys if r["volume"] < 10_000]))
+    out.append(line("  deadline wording", [(r, y) for r, y in buys if r.get("deadline")]))
+    out.append(line("  other wording", [(r, y) for r, y in buys if not r.get("deadline")]))
+    out.append(line("record only (ask far from mid)", [(r, y) for r, y in done if r["leg"] != "buy_no"]))
+    return "\n".join(out)

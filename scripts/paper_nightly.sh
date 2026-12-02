@@ -12,8 +12,10 @@ PY="$(command -v python3 || command -v python)"   # 7 Oct: the laptop has python
 date -u +"%Y-%m-%dT%H:%M:%SZ paper nightly"
 "$PY" -m pm_scanner paper --snapshot --dir data/paper
 "$PY" -m pm_scanner paper --score --dir data/paper
+# Memo 23c (2 Dec): the second paper leg, NO on mid-priced politics 28-32 days from the scheduled end.
+"$PY" -m pm_scanner fade --snapshot --score-paper --paper-dir data/fade
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   git pull -q --no-rebase || echo "paper: pull failed; the record is committed locally"
-  git add data/paper >/dev/null 2>&1
+  git add data/paper data/fade >/dev/null 2>&1
   git commit -q -m "paper: $(date -u +%Y-%m-%d) snapshot and score" && git push -q || echo "paper: nothing to commit or push failed"
 fi
