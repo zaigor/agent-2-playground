@@ -907,6 +907,8 @@ def build_parser() -> argparse.ArgumentParser:
     fd.add_argument("--snapshot", action="store_true", help="the paper leg (memo 23c): read tonight's markets 28-32 days from their scheduled end, write a paper buy of NO at its ask, append to <paper-dir>/snapshots.jsonl")
     fd.add_argument("--score-paper", action="store_true", help="the paper leg: score the record against Gamma's resolutions")
     fd.add_argument("--paper-dir", type=Path, default=Path("data/fade"), help="where the paper leg's record lives")
+    fd.add_argument("--tape", action="store_true", help="memo 23d: price the holdout cell at what NO takers paid in the 72h around the entry (data-api v2 trades, cached in <dir>/tape_holdout.jsonl)")
+    fd.add_argument("--workers", type=int, default=6, help="--tape: parallel tape walks")
     dn = sub.add_parser("dinari", help="paper study of Dinari dShares (memo section 22, no money, no account): the HyperCore book of the one Dinari-backed token that trades anywhere against the exchange quote, read every poll during US hours; net of fees, gas and the quote's touch; then a report")
     dn.add_argument("--collect", action="store_true", help="poll the book, quote and gas and append readings to <dir>/readings.jsonl")
     dn.add_argument("--report", action="store_true", help="read the record back: how often each cycle is net positive, dollars per event, lock-up hours, worst exit")
@@ -1098,6 +1100,40 @@ def _run_fade(args, source) -> int:
     rows, meta, seen, hold = load(args.dir)
     ids_path = args.dir / "holdout_ids.txt"
     ids = {x.strip() for x in ids_path.read_text().split() if x.strip()} if ids_path.exists() else set()
+    if args.tape:
+        import json as _json
+        import threading
+        from concurrent.futures import ThreadPoolExecutor
+        from .affect import read_jsonl as _read
+        from .fade import TAPE_HALF_WINDOW, fetch_window, render_tape, trades as _trades
+        main = _trades(rows, meta, hold, args.days, ids=ids)
+        by_id = {r["market_id"]: r for r in rows}
+        path = args.dir / "tape_holdout.jsonl"
+        tape = {r["market_id"]: r for r in _read(path)} if path.exists() else {}
+        todo = [t for t in main if t.market_id not in tape]
+        print(f"{len(main)} trades in the cell, {len(todo)} tapes to walk", file=sys.stderr)
+        lock = threading.Lock()
+
+        def one(t):
+            try:
+                fills, reached = fetch_window(source.http, by_id[t.market_id]["condition_id"], t.entry_ts - TAPE_HALF_WINDOW, t.entry_ts + TAPE_HALF_WINDOW)
+            except Exception as exc:  # noqa: BLE001
+                print(f"tape failed for {t.market_id}: {exc}", file=sys.stderr)
+                return
+            rec = {"market_id": t.market_id, "entry_ts": t.entry_ts, "reached": reached, "fills": fills}
+            with lock:
+                tape[t.market_id] = rec
+                with path.open("a") as fh:
+                    fh.write(_json.dumps(rec) + "\n")
+
+        with ThreadPoolExecutor(max(1, args.workers)) as ex:
+            list(ex.map(one, todo))
+        text = render_tape(main, tape, {r["market_id"]: r["token"] for r in rows})
+        print(text)
+        out = Path("data") / f"fade_tape_{utcnow():%Y-%m-%d}.txt"
+        out.write_text(text + "\n")
+        print(f"\nwrote {out}")
+        return 0
     parts = []
     if args.sample in ("seen", "both"):
         parts.append(render(rows, meta, seen, title="the sample the lead was found in (not a test)", cost=args.cost, days=args.days))

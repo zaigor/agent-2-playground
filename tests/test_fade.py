@@ -70,3 +70,35 @@ def test_candidates_and_fill_follow_the_registered_window_band_and_ask():
     assert fill(got[0], 0.0)["leg"] == "record"
     text = paper_score([a, d], {"ca": {"y": 0}, "cd": {"y": 1}})
     assert "1 paper buys" in text and "+43.75" in text
+
+
+def test_tape_price_paid_reads_no_buys_from_both_tokens():
+    from pm_scanner.fade import paid, tape_pnl
+    fills = [[1.0, "SELL", "YES", 0.40, 100.0],   # taker sells YES at 40c: a NO buy at 60c
+             [2.0, "BUY", "NO", 0.64, 100.0],     # taker buys NO at 64c
+             [3.0, "BUY", "YES", 0.45, 500.0],    # a YES buy says nothing about the NO ask
+             [4.0, "SELL", "NO", 0.50, 500.0]]
+    q, size = paid(fills, "YES")
+    assert abs(q - 0.62) < 1e-9 and size == 200.0
+    assert paid(fills[2:], "YES") is None
+    assert abs(tape_pnl(0.62, 0) - (0.38 - 0.01 * 0.62 * 0.38)) < 1e-9
+    assert tape_pnl(0.62, 1) < -0.62
+
+
+def test_tape_walk_stops_at_the_window_and_flags_a_deep_tape():
+    from pm_scanner.fade import fetch_window
+
+    class Http:
+        def __init__(self):
+            self.calls = 0
+
+        def get_json(self, url, params=None):
+            self.calls += 1
+            base = 1000 - 10 * (self.calls - 1)
+            return {"data": [{"timestamp": base - i, "side": "BUY", "token_id": "NO", "price": 0.6, "size": 5} for i in range(10)], "pagination": {"next_cursor": "c"}}
+
+    h = Http()
+    fills, reached = fetch_window(h, "0x", 955, 975)
+    assert reached and h.calls == 5 and len(fills) == 21
+    fills, reached = fetch_window(Http(), "0x", 0, 5, max_pages=3)
+    assert not reached and fills == []

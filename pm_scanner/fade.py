@@ -272,3 +272,110 @@ def paper_score(record: list[dict[str, Any]], resolutions: dict[str, dict[str, A
     out.append(line("  other wording", [(r, y) for r, y in buys if not r.get("deadline")]))
     out.append(line("record only (ask far from mid)", [(r, y) for r, y in done if r["leg"] != "buy_no"]))
     return "\n".join(out)
+
+
+# ---------------------------------------------------------------- the trade tape (memo 23d)
+DATA_API_V2 = "https://data-api.polymarket.com/v2"
+TAPE_HALF_WINDOW = 36 * 3600.0  # the 72 hours centred on the entry
+TAPE_MAX_PAGES = 60  # a longer walk back to the entry is not made; that market is priced at the close plus 1c
+TAPE_FEE = 0.01  # today's politics taker rate, applied to every year
+DEEP_COST = 0.01
+Y2026 = 1767225600.0  # 1 Jan 2026 UTC: the deciding cell is entries from here on
+
+
+def fetch_window(http, condition_id: str, lo: float, hi: float, *, max_pages: int = TAPE_MAX_PAGES) -> tuple[list[list[Any]], bool]:
+    """Taker fills of one market with lo <= ts <= hi as [ts, side, token_id, price, size], and whether the
+    walk reached lo. The feed is newest-first with no date filter, so it is walked back from the close."""
+    out: list[list[Any]] = []
+    cursor = None
+    for _ in range(max_pages):
+        params: dict[str, Any] = {"condition": condition_id, "limit": 1000}
+        if cursor:
+            params["cursor"] = cursor
+        page = http.get_json(f"{DATA_API_V2}/trades", params) or {}
+        data = page.get("data") or []
+        for f in data:
+            ts = float(f.get("timestamp") or 0)
+            if lo <= ts <= hi:
+                out.append([ts, f.get("side"), str(f.get("token_id")), float(f.get("price") or 0), float(f.get("size") or 0)])
+        cursor = (page.get("pagination") or {}).get("next_cursor")
+        if not cursor or (data and float(data[-1].get("timestamp") or 0) < lo):
+            return out, True
+    return out, False
+
+
+def paid(fills: Iterable[list[Any]], yes_token: str) -> tuple[float, float] | None:
+    """Size-weighted NO price of the fills that buy NO (taker BUY of NO at q, or taker SELL of YES at p,
+    read as 1 - p), and the NO shares behind it; None when no fill does."""
+    num = den = 0.0
+    for _ts_, side, token, price, size in fills:
+        is_yes = str(token) == str(yes_token)
+        if side == "SELL" and is_yes:
+            q = 1.0 - price
+        elif side == "BUY" and not is_yes:
+            q = price
+        else:
+            continue
+        if size > 0 and 0.0 < q < 1.0:
+            num += q * size
+            den += size
+    return (num / den, den) if den > 0 else None
+
+
+def tape_pnl(q: float, y: int, fee: float = TAPE_FEE) -> float:
+    return (1 - y) - q - fee * q * (1.0 - q)
+
+
+def render_tape(main: list[Trade], tape: dict[str, dict[str, Any]], yes_token: dict[str, str], *, fee: float = TAPE_FEE) -> str:
+    """`tape`: market_id -> {"fills": [...], "reached": bool}. One line per cell, P&L at the price paid."""
+    priced: list[tuple[Trade, float, str]] = []  # trade, NO price, how
+    none = missing = 0
+    for t in main:
+        rec = tape.get(t.market_id)
+        if rec is None:
+            missing += 1
+            continue
+        if not rec.get("reached"):
+            priced.append((t, 1.0 - t.p + DEEP_COST, "deep"))
+            continue
+        got = paid(rec.get("fills") or [], yes_token[t.market_id])
+        if got is None:
+            none += 1
+        else:
+            priced.append((t, got[0], "tape"))
+
+    def line(name: str, sel: list[tuple[Trade, float, str]], f: float = fee) -> str:
+        n, g, pnl, se = clustered((tape_pnl(q, t.y, f), t.event) for t, q, _ in sel)
+        if n == 0:
+            return f"  {name:36s}      0"
+        gap = sum(q - (1.0 - t.p) for t, q, _ in sel) / n
+        wins = sum(1 for t, _, _ in sel if t.y == 0)
+        return f"  {name:36s} {n:6d} {g:6d}   {100 * pnl:+6.2f} ± {100 * se:4.2f}   {100 * gap:+6.2f}   {100 * wins / n:5.1f}%   {100 * sum(q for _, q, _ in sel) / n:5.1f}"
+
+    new = [x for x in priced if x[0].entry_ts >= Y2026]
+    n, _, pnl, se = clustered((tape_pnl(q, t.y, fee), t.event) for t, q, _ in new)
+    if n == 0:
+        word = "NO TRADES"
+    elif pnl > 2 * se:
+        word = "PROPOSE A LIVE TEST"
+    elif pnl <= 0:
+        word = "LINE CLOSED"
+    else:
+        word = "IN BETWEEN: the paper leg runs"
+    head = f"  {'cell':36s} {'mkts':>6s} {'events':>6s}   {'net c/share':>13s}   {'paid-mid':>6s}   {'NO won':>6s}   {'paid c':>5s}"
+    out = ["NOTHING EVER HAPPENS AT THE PRICE PAID (memo 23d)",
+           f"the registered 30d, 30-70c holdout cell; NO priced at what takers paid in the 72h around the entry; fee {fee:.2f} x q x (1-q); errors clustered by event", "",
+           f"  trades in the cell {len(main)}; priced {len(priced)} ({sum(1 for x in priced if x[2] == 'deep')} of them too deep to walk, priced at close + 1c); "
+           f"no NO buyer in the window {none} ({100 * none / max(1, len(main) - missing):.0f}%); tape not pulled {missing}", "",
+           head, line("DECIDING: entered 2026", new), f"  decision by the registered rule: {word}", "", "beside it (deciding nothing):", head,
+           line("entered 2026, fee 0.05", new, 0.05), line("all years", priced), line("entered 2025", [x for x in priced if x[0].entry_ts < Y2026]),
+           line("2026, volume under $10k", [x for x in new if x[0].volume < 10_000]), line("2026, volume $10k or more", [x for x in new if x[0].volume >= 10_000]),
+           line("2026, volume over $100k", [x for x in new if x[0].volume >= 100_000]),
+           line("2026, tape-priced only", [x for x in new if x[2] == "tape"]), line("2026, stand-alone", [x for x in new if not x[0].neg_risk]),
+           line("2026, multi-candidate", [x for x in new if x[0].neg_risk]),
+           line("2026, deadline wording", [x for x in new if DEADLINE_Q.search(x[0].question)])]
+    unb = [t for t in main if t.market_id in tape and tape[t.market_id].get("reached") and paid(tape[t.market_id].get("fills") or [], yes_token[t.market_id]) is None]
+    if unb:
+        n2, _, b2, se2 = clustered((t.bias, t.event) for t in unb)
+        out += ["", f"  the {n2} with no NO buyer in the window: bias at the close {100 * b2:+.2f} ± {100 * se2:.2f}c (a price nobody took)"]
+    return "\n".join(out)
