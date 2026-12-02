@@ -4010,6 +4010,87 @@ finance leg to lose a little and the other two to earn a fraction of a cent
 a share, all inside their intervals. The legs stay as registered; the test
 is what will say which quarter this one resembles. Nothing was changed.
 
+## 23. The affect census (2 Dec, pre-registered): do loved and hated names move the price?
+
+Section 22 stays reserved for the account's next live run, as 21b-21d refer to it.
+
+**The idea, as you put it.** If anything makes a market inefficient it is
+emotion: a hated politician, a small club with fanatic fans. The hint would
+be an unusual rate of surprises in a topic.
+
+**Why the detector changes.** A surprise is a resolved market whose price
+was far from its outcome; a topic's surprise rate is its calibration error,
+which section 15 already measured family by family and found at zero within
+the noise of sixty draws. Emotion predicts surprises in one direction: a
+hated name's YES should come in more often than its price (the haters sell
+it down), a loved name's YES less often. So the census measures signed bias,
+outcome minus price, with the side labelled before any outcome is read, and
+it has to strip out the longshot bias that section 21f found everywhere and
+that grows with the horizon, by comparing each labelled contract with
+neutral contracts of the same type in the same price band at the same
+horizon.
+
+**What is already known that cuts against the simple story.** Section 15:
+sports longshot buyers below 30c won in the sample, makers lost to them. If
+fans overbought loved underdogs, those longshots would be overpriced and the
+buyers would lose. Thirty markets per family, so not a verdict.
+
+**The lists, written before the pull (the only part I had looked at was the
+shape of three events, to learn the field names).**
+
+* Politics, Gamma tag `politics` (id 2), resolved binary markets with $2,000
+  or more of volume whose end date fell between 1 June 2025 and 30 November
+  2026. A market is labelled by the one name its question carries:
+  crowd-loved (my guess at where the site's crowd leans: Trump, Musk, Milei,
+  Vance) or crowd-hated (Biden, Harris, Newsom, Ocasio-Cortez, Starmer,
+  Macron, Putin, Zelensky, Netanyahu, Khamenei). The direction of each guess
+  is mine and may be wrong; the per-name table is the test, two-sided. A
+  question naming two listed people is dropped. The question's direction is
+  "for" (YES is good for the name: wins, nominated, signs, stays, visits) or
+  "against" (impeached, resigns, removed, out, steps down, indicted,
+  arrested, convicted, loses, ceases, dies). Everything else in the tag with
+  no listed name is the neutral control.
+* Soccer, the match-winner events of the EPL, La Liga, Serie A, Bundesliga,
+  Ligue 1, Champions League and MLS tags (the event whose slug is
+  `league-home-away-date` with no suffix; halftime, corners and the like are
+  left out), same dates and volume floor. Loved clubs, by fanbase size, the
+  list fixed now: Real Madrid, Barcelona, Manchester United, Liverpool,
+  Arsenal, Chelsea, Manchester City, Tottenham, Bayern, Dortmund, PSG,
+  Juventus, Milan, Inter, Roma, Napoli, Atletico, Celtic, Rangers, Benfica,
+  Porto, Ajax, Marseille, Galatasaray, Fenerbahce, LA Galaxy, Inter Miami.
+  A winner market is "loved" when its YES club is listed and the opponent is
+  not, "vs_loved" when the opponent is listed and the YES club is not,
+  "draw_vs_loved" for the draw of such a match, neutral when neither or both
+  are listed. The "small club with fanatic fans" has no ex-ante definition I
+  trust, so it is not a label; a per-club table is printed so a club that
+  stands out can be named for a later test, marked as found after the fact.
+
+**The reading.** The CLOB keeps daily closes for closed markets and purges
+finer history, so the horizons are 30, 7 and 1 days before the market's
+last trading moment (the earlier of `closedTime` and `endDate`), the last
+daily close at or before that moment. The 1-hour horizon in the plan cannot
+be read for resolved markets and is dropped. Bands: 0-10c, 10-30c, 30-70c,
+70-90c, 90-100c. For each group, label, horizon and band: markets, mean
+price, hit rate, bias with its standard error, and the dollars of lifetime
+volume. The test statistic is the labelled bias minus the neutral bias in
+the same group, horizon and band. Fees: soccer markets carry the sports
+taker fee (about 2% of the cheaper side, `fees.py`); politics markets
+mostly none; a bias has to clear the fee plus a cent of spread to be a trade.
+
+**Prediction, written now.** Hated-name YES in the 5-30c band at 7 days:
+positive bias of 1-3c. Loved-name YES: a mirror of smaller size. Loved
+clubs: YES overpriced by 1-2c at 1 day, vs_loved underpriced by the same.
+Nothing clears the fee plus spread except in markets too thin to take $500.
+If a cell comes back above that, the trade is the obvious one (buy hated
+YES or sell loved YES a week out in that band, hold to resolution) and it
+goes to a paper test like 21g before any money.
+
+**Tool.** `python -m pm_scanner affect --since 2025-06-01 --until 2026-11-30
+--dir data/affect` (module `pm_scanner/affect.py`, tests in
+`tests/test_affect.py`); reads Gamma and the CLOB only, caches the pulled
+markets and histories under `data/affect/`, writes the report to
+`data/affect_<date>.txt`. No key, no money.
+
 ## Sources
 
 * Polymarket fees: [Help Center: Trading Fees](https://help.polymarket.com/en/articles/13364478-trading-fees), [Start Polymarket fee guide](https://startpolymarket.com/learn/polymarket-fees/), [Crypticorn fee breakdown](https://www.crypticorn.com/polymarket-fees-explained/)

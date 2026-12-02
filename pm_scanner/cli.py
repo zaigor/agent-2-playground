@@ -889,6 +889,14 @@ def build_parser() -> argparse.ArgumentParser:
     pp.add_argument("--window", default="24,48", help="hours to the scheduled end, low,high (the registered rule: 24,48)")
     pp.add_argument("--fixtures", type=Path, default=None, help="unused here: the test reads live public data")
 
+    af = sub.add_parser("affect", help="the affect census (memo 23, no money): resolved politics and soccer match-winner markets labelled by the loved/hated name they carry, bias (hit rate minus price) at 30/7/1 days before close against the neutral markets of the same group")
+    af.add_argument("--since", default="2025-06-01", help="first end date, YYYY-MM-DD")
+    af.add_argument("--until", default="2026-11-30", help="last end date (exclusive), YYYY-MM-DD")
+    af.add_argument("--dir", type=Path, default=Path("data/affect"), help="cache of pulled markets and histories")
+    af.add_argument("--min-volume", type=float, default=2000.0, help="ignore markets with less lifetime volume (the registered floor: 2000)")
+    af.add_argument("--groups", default="politics,soccer", help="which groups to pull")
+    af.add_argument("--score-only", action="store_true", help="score the cache without pulling")
+
     f = sub.add_parser("fee", help="compute the fee for a hypothetical order")
     f.add_argument("--platform", choices=["polymarket", "kalshi"], required=True)
     f.add_argument("--price", type=float, required=True)
@@ -984,6 +992,30 @@ def _run_paper(args, source) -> int:
         out.write_text(text + "\n")
         print(f"\nwrote {out}")
     return rc
+
+
+def _run_affect(args, source) -> int:
+    from .affect import collect, read_jsonl, render, score, Row
+
+    log = lambda msg: print(msg, file=sys.stderr, flush=True)  # noqa: E731
+    since = datetime.strptime(args.since, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+    until = datetime.strptime(args.until, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+    now = utcnow()
+    try:
+        if args.score_only:
+            rows = [Row(**r) for r in read_jsonl(args.dir / "markets.jsonl")]
+            hist = {h["token"]: [(int(t), float(p)) for t, p in h["closes"]] for h in read_jsonl(args.dir / "history.jsonl")}
+        else:
+            rows, hist = collect(source.http, since=since, until=until, out_dir=args.dir, min_volume=args.min_volume, log=log, groups=tuple(args.groups.split(",")))
+    except Exception as exc:  # noqa: BLE001
+        print(f"affect failed: {exc}", file=sys.stderr)
+        return 2
+    text = render(score(rows, hist), since, until, now)
+    print(text)
+    out = Path("data") / f"affect_{now:%Y-%m-%d}.txt"
+    out.write_text(text + "\n")
+    print(f"\nwrote {out}")
+    return 0
 
 
 def _run_yield(args, source) -> int:
@@ -1229,6 +1261,8 @@ def main(argv: list[str] | None = None) -> int:
         return _run_yield(args, source)
     if args.cmd == "paper":
         return _run_paper(args, source)
+    if args.cmd == "affect":
+        return _run_affect(args, source)
 
     kwargs = _scan_kwargs(args)
 
