@@ -4574,6 +4574,33 @@ Known tilt: a fill happens when the taker liked the price, so q is somewhat kind
 a price met at a random moment. What I expect: net between -1c and +2c in the deciding
 cell, which would land in "in between" or "closed".
 
+**The result (2 Dec, 22:00 UTC).** All 861 tapes walked to the entry, none too deep.
+Full report in `data/fade_tape_2026-12-02.txt`, tapes in `data/affect/tape_holdout.jsonl`.
+
+| cell | markets | events | net c per NO share | paid over 1 - close | NO won |
+|---|---|---|---|---|---|
+| **deciding: entered 2026** | 566 | 434 | **+0.76 ± 1.84** | +1.53c | 57.4% |
+| same, fee 0.05 | 566 | 434 | -0.14 ± 1.84 | | |
+| entered 2025 | 106 | 76 | +9.52 ± 4.60 | +7.58c | 69.8% |
+| 2026, volume $10k or more | 398 | 305 | +0.06 ± 2.20 | +1.07c | 54.5% |
+| 2026, volume over $100k | 123 | 95 | -0.41 ± 4.14 | +0.61c | 52.0% |
+| 2026, volume under $10k | 168 | 151 | +2.42 ± 3.45 | +2.62c | 64.3% |
+
+* **By the registered rule: in between.** Not above zero by 2 standard errors, not at or
+  below zero. So the paper leg runs nightly from this container (the scheduled task
+  "Nightly paper test reading", 00:10 Jerusalem time) until 150 resolved buys or
+  31 March 2027.
+* **189 of the 861 (22%) had no NO buyer in the 72 hours.** Their bias at the close is
+  -9.41 ± 3.34c: the largest part of the 23c number sat in prices nobody took.
+* **What it means in money.** +0.76c on a 56c share held 36 days is about 1.4% a trade
+  before the known tilt of a taker-chosen moment, with a standard error more than twice
+  the estimate. In markets with $10k or more it is zero. The 2025 edge (+9.5c at the
+  price paid) was real and is gone.
+* **What the paper leg can still add (my reading, not registered).** Little. 150 buys
+  will carry a standard error near 3.5c against 1.84c here, so it cannot overturn this;
+  it only checks the resting ask against the taker's price, which can move the number
+  down, not up. I run it because the rule says so, and expect it to close the line.
+
 ## Sources
 
 * Polymarket fees: [Help Center: Trading Fees](https://help.polymarket.com/en/articles/13364478-trading-fees), [Start Polymarket fee guide](https://startpolymarket.com/learn/polymarket-fees/), [Crypticorn fee breakdown](https://www.crypticorn.com/polymarket-fees-explained/)
@@ -4600,3 +4627,4 @@ cell, which would land in "in between" or "closed".
 * Section 21g: the paper record `data/paper/snapshots.jsonl` and scores `data/paper/score_<date>.txt`, written by `python -m pm_scanner paper` (Gamma `/events?closed=false&active=true&end_date_min=&end_date_max=&exclude_tag_id=102127`, CLOB `POST /books`, Gamma `/markets?condition_ids=` for resolutions); `scripts/paper_nightly.sh`.
 * Section 22: Dinari docs (14 Oct 2026 pages, read as `.md`): [24/7 Tradable Assets](https://docs.dinari.com/docs/24-7-trading), [24/5 Tradable Assets](https://docs.dinari.com/docs/245-tradable-assets), [Trading Hours](https://docs.dinari.com/docs/trading-hours), [Partner Fees](https://docs.dinari.com/docs/fees), [Restrictions](https://docs.dinari.com/docs/restrictions), [FAQs](https://docs.dinari.com/docs/faqs), [What are dShares](https://docs.dinari.com/docs/what-is-dshare), [Pricing & Quotes](https://docs.dinari.com/docs/pricing-quotes), [Order Types](https://docs.dinari.com/docs/order-type), [Placing Orders](https://docs.dinari.com/docs/placing-orders), [US Customers](https://docs.dinari.com/docs/us), [Blockchain](https://docs.dinari.com/docs/blockchain), [Bridging](https://docs.dinari.com/docs/dshare-bridging-guide), [Hyperliquid](https://docs.dinari.com/docs/hyperliquid), [Wrapping](https://docs.dinari.com/docs/wrapping), [Environment](https://docs.dinari.com/reference/environments); contracts [dinaricrypto/sbt-contracts](https://github.com/dinaricrypto/sbt-contracts) (`releases/`, `src/DShare.sol`, `src/TransferRestrictor.sol`, `src/orders/OrderProcessor.sol`, `src/common/FeeLib.sol`) and the [Python SDK client](https://github.com/dinaricrypto/dinari-api-sdk-python); token addresses from CoinGecko `/coins/list?include_platform=true` and `/coins/{id}/tickers`; DexScreener `/token-pairs/v1/{chain}/{address}`; Uniswap v3 factory `getPool` on Arbitrum, Base, Avalanche, Ethereum; Hyperliquid `info` (`spotMeta`, `spotMetaAndAssetCtxs`, `l2Book`, `allMids`) and [fees](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/fees), [HyperCore <> HyperEVM transfers](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/hyperevm/hypercore-less-than-greater-than-hyperevm-transfers); HyperEVM RPC `rpc.hyperliquid.xyz/evm`. Record in `data/dinari/readings.jsonl`, reports `data/dinari/report_<date>.txt`.
 - Section 23c, read 2 Dec 2026 through a search agent (summaries, not the full papers): https://www.lesswrong.com/posts/zu3YnojJ8dXWzxmWd/manifold-and-polymarket-are-biased-against-nothing-ever-1 ; https://www.jbecker.dev/research/prediction-market-microstructure ; https://blog.korolevalab.com/blog/2026/polymarket-accuracy/ ; https://github.com/carol-747/polymarket-calibration ; https://github.com/PDiTO/pm-calibration ; https://arxiv.org/abs/2602.19520 ; https://protos.com/this-bot-only-bets-no-on-polymarket-and-its-creator-keeps-losing-money/ ; https://docs.polymarket.com/trading/fees
+- Section 23d: data-api v2 `/trades?condition=<conditionId>&limit=1000&cursor=` ([overview](https://docs.polymarket.com/api-reference/data-api/overview), [openapi](https://data-api.polymarket.com/v2/openapi.json)); v1 `/trades` answers "retired" as of 2 Dec 2026, which `lp.py`, `weather.py` and `signal.py` still call.
