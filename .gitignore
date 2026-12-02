@@ -12,3 +12,4 @@ dist/
 scan-*.json
 data/affect/run.log
 data/affect/history.jsonl
+data/affect/history_holdout.jsonl

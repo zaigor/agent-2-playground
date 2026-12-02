@@ -1,0 +1,30 @@
+NOTHING EVER HAPPENS, the sample the lead was found in (not a test)
+neutral one-off politics, YES close 30 days before the scheduled end, NO bought at 1 - close + 2c, errors clustered by event
+
+  cell                                 mkts events         bias c   NO P&L c/share     return/trade    days
+  registered cell: 30d, 30-70c          265    233   -6.57 ± 2.86    +4.57 ± 2.86     +7.5% ±  5.5    37.1
+  verdict by the registered rule: CONFIRMED
+
+beside it (deciding nothing):
+  cell                                 mkts events         bias c   NO P&L c/share     return/trade    days
+  60d, 30-70c                           189    163  -10.22 ± 3.30    +8.22 ± 3.30    +13.1% ±  6.3    68.1
+  45d, 30-70c                           226    204   -2.95 ± 3.11    +0.95 ± 3.11     -0.0% ±  6.0    51.1
+  21d, 30-70c                           305    257   -6.87 ± 2.83    +4.87 ± 2.83    +10.6% ±  5.4    30.8
+  14d, 30-70c                           304    277   -0.27 ± 2.80    -1.73 ± 2.80     -4.2% ±  5.3    21.9
+  7d, 30-70c                            335    281   -6.79 ± 2.94    +4.79 ± 2.94     +8.6% ±  5.3    16.0
+  30d, 10-30c                           436    356   +1.32 ± 1.75    -3.32 ± 1.75     -4.4% ±  2.2    40.9
+  30d, 70-90c                            90     90   -4.48 ± 4.54    +2.48 ± 4.54    +12.2% ± 21.7    33.2
+  multi-candidate (neg-risk)            210    182   -8.71 ± 3.17    +6.71 ± 3.17    +11.1% ±  6.0    37.1
+  stand-alone                            55     51   +1.64 ± 6.44    -3.64 ± 6.44     -6.4% ± 13.4    37.1
+  deadline wording                       60     55  -12.56 ± 5.80   +10.56 ± 5.80    +16.6% ± 11.5    34.2
+  other wording                         205    178   -4.81 ± 3.29    +2.81 ± 3.29     +4.8% ±  6.3    37.9
+  stand-alone, deadline wording          30     29   +3.48 ± 8.96    -5.48 ± 8.96    -12.9% ± 18.6    27.8
+  earlier half by entry date            124    106   -6.07 ± 4.26    +4.07 ± 4.26     +5.3% ±  8.4    37.4
+  later half                            141    127   -7.00 ± 3.88    +5.00 ± 3.88     +9.4% ±  7.3    36.8
+  volume under $10k                      91     82  -17.66 ± 4.27   +15.66 ± 4.27    +27.2% ±  8.2    39.1
+  volume $10k-$100k                     112     99   +0.57 ± 4.71    -2.57 ± 4.71     -6.5% ±  9.0    34.9
+  volume over $100k                      62     57   -3.17 ± 5.83    +1.17 ± 5.83     +3.8% ± 11.7    38.0
+  one value per event                   233    233   -5.30 ± 3.02
+
+  money: 265 trades, mean lock 37.1 days, mean return +7.5% a trade, +0.202% a day locked
+  NO won 162 of 265 (61%); mean YES price 45.4c

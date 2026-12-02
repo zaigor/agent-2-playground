@@ -898,6 +898,12 @@ def build_parser() -> argparse.ArgumentParser:
     af.add_argument("--score-only", action="store_true", help="score the cache without pulling")
     af.add_argument("--max-neutral", type=int, default=None, help="pull histories for at most this many neutral controls per group, a seeded sample (default: all)")
     af.add_argument("--fixtures", type=Path, default=None, help="unused here: the census reads live public data")
+    fd = sub.add_parser("fade", help="the 'nothing ever happens' test (memo 23b, no money): neutral one-off politics YES at 30-70c, 30 days before the scheduled end, against how it resolved; reads the affect cache")
+    fd.add_argument("--dir", type=Path, default=Path("data/affect"), help="the affect census cache")
+    fd.add_argument("--sample", choices=("seen", "holdout", "both"), default="both", help="seen: the sample the lead was found in; holdout: the markets whose prices were pulled after the rule was registered")
+    fd.add_argument("--cost", type=float, default=0.02, help="added to the NO price, per share (registered: 0.02)")
+    fd.add_argument("--days", type=int, default=30, help="days before the scheduled end (registered: 30)")
+    fd.add_argument("--fixtures", type=Path, default=None, help="unused here")
     dn = sub.add_parser("dinari", help="paper study of Dinari dShares (memo section 22, no money, no account): the HyperCore book of the one Dinari-backed token that trades anywhere against the exchange quote, read every poll during US hours; net of fees, gas and the quote's touch; then a report")
     dn.add_argument("--collect", action="store_true", help="poll the book, quote and gas and append readings to <dir>/readings.jsonl")
     dn.add_argument("--report", action="store_true", help="read the record back: how often each cycle is net positive, dollars per event, lock-up hours, worst exit")
@@ -1035,6 +1041,28 @@ def _run_affect(args, source) -> int:
     out = Path("data") / f"affect_{now:%Y-%m-%d}.txt"
     out.write_text(text + "\n")
     print(f"\nwrote {out}")
+    return 0
+
+
+def _run_fade(args, source) -> int:
+    from .fade import load, render
+
+    rows, meta, seen, hold = load(args.dir)
+    ids_path = args.dir / "holdout_ids.txt"
+    ids = {x.strip() for x in ids_path.read_text().split() if x.strip()} if ids_path.exists() else set()
+    parts = []
+    if args.sample in ("seen", "both"):
+        parts.append(render(rows, meta, seen, title="the sample the lead was found in (not a test)", cost=args.cost, days=args.days))
+    if args.sample in ("holdout", "both"):
+        parts.append(render(rows, meta, hold, title=f"the holdout ({len(hold)} of {len(ids)} histories pulled)", ids=ids, cost=args.cost, days=args.days))
+    text = "\n\n".join(parts)
+    print(text)
+    out = Path("data") / f"fade_{utcnow():%Y-%m-%d}.txt"
+    out.write_text(text + "\n")
+    print(f"\nwrote {out}")
+    return 0
+
+
 def _run_dinari(args, source) -> int:
     from .dinari import Collector, Costs, collect, dinari_from_env, quote_source_from_env, read_jsonl, render_report, report, session_at
     from .dinari import ET, EARLY_CLOSE, EARLY_CLOSES, REGULAR_CLOSE
@@ -1345,6 +1373,8 @@ def main(argv: list[str] | None = None) -> int:
         return _run_affect(args, source)
     if args.cmd == "dinari":
         return _run_dinari(args, source)
+    if args.cmd == "fade":
+        return _run_fade(args, source)
 
     kwargs = _scan_kwargs(args)
 

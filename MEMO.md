@@ -4434,6 +4434,18 @@ the same pull have never had their prices read. They are the holdout.
   deadline questions against the rest; the two halves of the period; one market per
   event; the return on the money per day locked.
 
+**Added the same evening, with 1,147 of 11,070 holdout histories on disk and none of them
+scored.** The scorer (`python -m pm_scanner fade`, module `pm_scanner/fade.py`) run on the
+seen sample splits the registered cell by lifetime volume: under $10k -17.7 ± 4.3 (91
+markets), $10k-$100k +0.6 ± 4.7 (112), over $100k -3.2 ± 5.8 (62). So most of the lead sits
+in the thinnest markets, where a daily close may be a stale last trade and the 2c cost is
+too kind. The registered verdict stays as written. One more reading is registered beside it
+before the holdout is scored: **the same cell restricted to volume of $10,000 or more**. If
+the holdout confirms overall but that cell is within one error of zero, the result is
+"real in the record, not in a book one can trade", and no paper leg follows. A literature
+search the same hour (sources at the end of 23c) points the same way: the published
+calibration sets that find a YES lean find it in thin or stale prices.
+
 ## Sources
 
 * Polymarket fees: [Help Center: Trading Fees](https://help.polymarket.com/en/articles/13364478-trading-fees), [Start Polymarket fee guide](https://startpolymarket.com/learn/polymarket-fees/), [Crypticorn fee breakdown](https://www.crypticorn.com/polymarket-fees-explained/)
