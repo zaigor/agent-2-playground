@@ -81,8 +81,13 @@ def label_politics(question: str) -> tuple[str, str]:
     return (f"{polarity}:{direction}", names[0])
 
 
+NOT_THESE = ("espanyol",)  # "RCD Espanyol de Barcelona" is not Barcelona: a labelling bug in the first run, fixed 2 Dec after the report showed it
+
+
 def club_is_loved(name: str) -> bool:
     n = name.lower()
+    if any(x in n for x in NOT_THESE):
+        return False
     return any(c in n for c in LOVED_CLUBS)
 
 
@@ -335,9 +340,15 @@ class Cell:
     sum_d: float = 0.0
     sum_d2: float = 0.0
     volume: float = 0.0
+    clusters: dict | None = None  # event -> [sum of (y - p), count]
 
-    def add(self, p: float, y: int, vol: float) -> None:
+    def add(self, p: float, y: int, vol: float, cluster: str = "") -> None:
         d = y - p
+        if self.clusters is None:
+            self.clusters = {}
+        c = self.clusters.setdefault(cluster or f"_{self.n}", [0.0, 0])
+        c[0] += d
+        c[1] += 1
         self.n += 1
         self.sum_p += p
         self.sum_y += y
@@ -364,6 +375,22 @@ class Cell:
         var = (self.sum_d2 - self.sum_d * self.sum_d / self.n) / (self.n - 1)
         return math.sqrt(max(var, 0.0) / self.n)
 
+    @property
+    def events(self) -> int:
+        return len(self.clusters or {})
+
+    @property
+    def se_clustered(self) -> float:
+        """Standard error with the markets of one event treated as one draw (a speech's thirty word
+        markets, a ladder's rungs). Not pre-registered: added 2 Dec once the labels turned out to be
+        dominated by ladders."""
+        g = self.events
+        if g < 2:
+            return float("nan")
+        m = self.bias
+        ss = sum((sd - k * m) ** 2 for sd, k in self.clusters.values())
+        return math.sqrt(ss * g / (g - 1)) / self.n
+
 
 def score(rows: list[Row], hist: dict[str, list[tuple[int, float]]], *, one_off_only: bool = False) -> dict[str, Any]:
     """cells[(group, label, horizon, band)] and names[(group, name, horizon)] -> Cell; a market
@@ -375,6 +402,8 @@ def score(rows: list[Row], hist: dict[str, list[tuple[int, float]]], *, one_off_
     for r in rows:
         if one_off_only and r.group == "politics" and SERIES_Q.search(r.question):
             continue
+        if r.group == "soccer" and r.name and not club_is_loved(r.name):
+            continue  # cached rows labelled by the Espanyol bug: the match is dropped rather than relabelled
         closes = hist.get(r.token)
         counts[(r.group, r.label)] += 1
         if not closes:
@@ -383,15 +412,15 @@ def score(rows: list[Row], hist: dict[str, list[tuple[int, float]]], *, one_off_
             p = price_at(closes, r.close_ts, h)
             if p is None:
                 continue
-            cells[(r.group, r.label, h, band_of(p))].add(p, r.y, r.volume)
-            cells[(r.group, r.label, h, "all")].add(p, r.y, r.volume)
+            cells[(r.group, r.label, h, band_of(p))].add(p, r.y, r.volume, r.event)
+            cells[(r.group, r.label, h, "all")].add(p, r.y, r.volume, r.event)
             if r.name:
-                names[(r.group, r.label, r.name, h)].add(p, r.y, r.volume)
+                names[(r.group, r.label, r.name, h)].add(p, r.y, r.volume, r.event)
     return {"cells": cells, "names": names, "counts": counts}
 
 
 def _fmt(c: Cell) -> str:
-    return f"{c.n:5d}  {c.mean_p:5.3f}  {c.hit:5.3f}  {100*c.bias:+6.2f} ± {100*c.se:5.2f}  ${c.volume/1e3:8.0f}K"
+    return f"{c.n:5d} {c.events:5d}  {c.mean_p:5.3f}  {c.hit:5.3f}  {100*c.bias:+6.2f} ± {100*c.se_clustered:5.2f}  ${c.volume/1e3:8.0f}K"
 
 
 def render(sc: dict[str, Any], since: datetime, until: datetime, now: datetime, *, title: str = "", groups: tuple[str, ...] = ("politics", "soccer")) -> str:
@@ -399,7 +428,7 @@ def render(sc: dict[str, Any], since: datetime, until: datetime, now: datetime, 
     names = sc["names"]
     counts = sc["counts"]
     out = [f"Affect census (memo 23){title}, end dates {since:%Y-%m-%d}..{until:%Y-%m-%d}, scored {now:%Y-%m-%d %H:%M} UTC",
-           "bias = hit rate minus YES price, in cents, ± one standard error; 'diff' = label minus neutral in the same cell",
+           "bias = hit rate minus YES price, in cents, ± one standard error clustered by event (evts = events); 'diff' = label minus neutral in the same cell",
            ""]
     for group in groups:
         labels = sorted({k[1] for k in cells if k[0] == group})
@@ -408,7 +437,7 @@ def render(sc: dict[str, Any], since: datetime, until: datetime, now: datetime, 
         out.append(f"== {group}: " + ", ".join(f"{lab} {counts.get((group, lab), 0)}" for lab in sorted({k[1] for k in counts if k[0] == group})))
         for h in HORIZONS_DAYS:
             out.append(f"-- {h} day(s) before close")
-            out.append(f"{'label':14s} {'band':8s} {'n':>5s}  {'price':>5s}  {'hit':>5s}  {'bias':>14s}  {'volume':>10s}   diff vs neutral")
+            out.append(f"{'label':14s} {'band':8s} {'n':>5s} {'evts':>5s}  {'price':>5s}  {'hit':>5s}  {'bias':>14s}  {'volume':>10s}   diff vs neutral")
             for band in [f"{int(lo*100):02d}-{min(int(round(hi*100)),100)}c" for lo, hi in BANDS] + ["all"]:
                 neutral = cells.get((group, "neutral", h, band))
                 for lab in labels:
@@ -418,7 +447,7 @@ def render(sc: dict[str, Any], since: datetime, until: datetime, now: datetime, 
                     diff = ""
                     if lab != "neutral" and neutral and neutral.n > 1 and c.n > 1:
                         d = c.bias - neutral.bias
-                        se = math.sqrt(c.se ** 2 + neutral.se ** 2)
+                        se = math.sqrt(c.se_clustered ** 2 + neutral.se_clustered ** 2)
                         z = d / se if se > 0 else float("nan")
                         diff = f"{100*d:+6.2f} ± {100*se:5.2f}  z={z:+.1f}"
                     out.append(f"{lab:14s} {band:8s} {_fmt(c)}   {diff}")

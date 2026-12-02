@@ -4289,6 +4289,101 @@ goes to a paper test like 21g before any money.
 markets and histories under `data/affect/`, writes the report to
 `data/affect_<date>.txt`. No key, no money.
 
+### 23a. The result (2 Dec): no affect edge in soccer, none that is stable in politics, and one after-the-fact lead
+
+Pulled: 29,889 politics markets and 7,026 match-winner markets from the
+seven competitions, 23,258 daily-close histories. Report in
+`data/affect_2026-12-02.txt`. Bias is hit rate minus YES price in cents,
+± one standard error.
+
+**Changed after the registration, none of it pre-registered, all before
+the outcomes were read except the last two.**
+
+* Neutral controls: a seeded sample of 4,000 per group had its history
+  pulled, not all 16,385 politics ones.
+* Politics is scored twice, once over everything and once over one-off
+  questions, because 12,583 "loved" rows were mostly Trump "say X" and Musk
+  tweet-count ladders, and most "hated" rows were Zelensky and Khamenei
+  post-count ladders. Those are count markets. One-off leaves 2,676 loved,
+  126 hated-for, 53 hated-against.
+* After the first report: "RCD Espanyol de Barcelona" had matched
+  Barcelona; its 82 rows are dropped.
+* After the first report: the standard errors are clustered by event,
+  since one speech carries thirty word markets.
+* The soccer 30-day horizon is empty: match markets open about ten days
+  before kick-off.
+
+**Soccer: nothing.** All bands together, against the pre-registered
+prediction of loved YES overpriced by 1-2c at one day:
+
+| label | 7 days: n, bias | 1 day: n, bias |
+|---|---|---|
+| loved club wins | 512, +0.11 ± 2.04 | 550, −0.24 ± 1.94 |
+| opponent of loved club wins | 510, −1.15 ± 1.68 | 549, +0.51 ± 1.59 |
+| draw against loved club | 506, −1.40 ± 1.78 | 545, −0.26 ± 1.68 |
+| neutral matches | 3,640, −0.45 ± 0.39 | 3,943, +0.57 ± 0.36 |
+
+Every row is zero within its error, and the errors are about the size of
+the predicted effect, so a 1c bias is neither shown nor excluded. What is
+excluded is anything that clears the 2% sports fee plus a spread. The
+"z = 3" cells in the report for longshots against big clubs are measured
+against seven to ten neutral markets and mean nothing; their own bias is
+−1.5 to −2.9 ± 1.9, the ordinary longshot overpricing. The per-club table
+has no club beyond two errors on 25-40 matches, which is what sixty rows of
+noise look like. The big-club half of the idea is closed. The small club
+with fanatic fans was never labelled and is not tested.
+
+**Politics, one-off questions.**
+
+| label | 30 days | 7 days | 1 day |
+|---|---|---|---|
+| loved, YES good for the name | 734, −4.90 ± 1.31 | 1,662, +1.93 ± 0.81 | 2,471, +3.44 ± 0.59 |
+| hated, YES good for the name | 54, +0.79 ± 2.74 | 77, −0.27 ± 2.45 | 113, +6.61 ± 3.15 |
+| hated, YES bad for the name | 36, +3.55 ± 3.66 | 46, +11.19 ± 6.09 | 52, +11.25 ± 7.11 |
+| loved, YES bad for the name | 32, +0.27 ± 3.57 | 40, +5.74 ± 4.12 | 43, +3.88 ± 3.20 |
+| neutral | 2,018, −0.72 ± 0.61 | 2,886, +0.43 ± 0.56 | 3,369, +1.32 ± 0.45 |
+
+* The pre-registered cell, hated-name YES at 5-30c seven days out, has
+  nine to fifteen markets. It cannot be read. The site lists too few
+  one-off questions about the people on the hated list.
+* "YES bad for a hated name" is +11c, in the predicted direction, and it is
+  one story: 15 of the 46 markets are "Khamenei out by" questions, 8 of
+  which resolved YES together. Without them the row is zero.
+* "Loved, for" is 96% Trump ("Will Trump nominate / sign / cut / visit").
+  A month out its YES is overpriced by 4.9c; a week out it is underpriced
+  by 1.9c; a day out by 3.4c. The sign flips, so there is no "the crowd
+  overbuys its hero" effect to trade.
+
+**The lead, found after the fact.** At 30 days, in the 30-70c band, YES is
+overpriced everywhere in politics: neutral −6.5 ± 2.8 (279 markets),
+Trump one-offs −13.9 ± 4.0 (135 markets, 69 events), and in the 10-30c
+band Trump one-offs −6.0 ± 2.9 against neutral +1.3 ± 1.7. That reads as
+"things that need someone to act by a date happen less often than a
+mid-priced market says a month ahead", which is the familiar "nothing ever
+happens" bias, sharper where Trump is the actor. It is not an affect
+finding and it has three problems before it is anything: it was found by
+looking; the horizon is counted back from the actual close, which a trader
+does not know in advance (a market that resolved YES early is read 30 days
+before that surprise, one that ran to its date is read 30 days before the
+date, and the mix is not what a calendar rule would buy); and holding NO at
+40-60c for a month is 17c's capital charge again. Tested properly it is a
+calendar rule: on a fixed day, every politics market 25-35 days from its
+scheduled end with YES at 30-70c, buy NO at the ask, hold to resolution.
+
+**Against the prediction.** Predicted: hated YES +1-3c at 7 days (not
+readable), loved YES a smaller mirror (not found: the sign flips with the
+horizon), loved clubs overpriced 1-2c (not found, not excluded), nothing
+clears fee and spread (holds). The affect family is closed for big clubs
+and for named politicians at the sizes the site lists. No money moves on
+any of this.
+
+**What I would do next, if you want it.** One thing only: re-score the
+cache with the horizon counted from the scheduled end date and the price
+taken as the NO ask proxy (one minus the close, plus a cent), politics
+only, 30-70c, and see whether the −6c survives a rule a trader could
+follow. It needs no new pull. If it survives it becomes a paper leg beside
+21g's; if not, this section ends here.
+
 ## Sources
 
 * Polymarket fees: [Help Center: Trading Fees](https://help.polymarket.com/en/articles/13364478-trading-fees), [Start Polymarket fee guide](https://startpolymarket.com/learn/polymarket-fees/), [Crypticorn fee breakdown](https://www.crypticorn.com/polymarket-fees-explained/)
