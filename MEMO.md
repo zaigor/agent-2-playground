@@ -4384,6 +4384,56 @@ only, 30-70c, and see whether the −6c survives a rule a trader could
 follow. It needs no new pull. If it survives it becomes a paper leg beside
 21g's; if not, this section ends here.
 
+### 23b. The lead, re-scored and pre-registered for a holdout (2 Dec, evening)
+
+23a's lead was that politics YES priced 30-70c a month out comes in about 6c less often than
+its price. Two objections were written beside it: it was found by looking, and the month was
+counted back from the actual close, which nobody knows in advance.
+
+**The second objection, answered on the same sample (not a test, the sample is the one the
+lead came from).** Each politics market's scheduled end date, start date and close time were
+pulled from Gamma (`data/affect/meta.jsonl`, 29,884 of 29,889 found). The entry is now the
+last daily close at or before *scheduled end minus H days*, for a market already open then
+and not yet closed, the close no more than three days stale. Neutral one-off questions, YES
+at 30-70c, hit rate minus price, errors clustered by event:
+
+| H days before scheduled end | markets | events | bias, cents |
+|---|---|---|---|
+| 60 | 189 | 163 | -10.2 ± 3.3 |
+| 45 | 226 | 204 | -3.0 ± 3.1 |
+| 30 | 265 | 233 | -6.6 ± 2.9 |
+| 21 | 305 | 257 | -6.9 ± 2.8 |
+| 14 | 304 | 277 | -0.3 ± 2.8 |
+| 7 | 335 | 281 | -6.8 ± 2.9 |
+
+The sign survives the calendar rule; the size jumps between horizons by more than one error,
+and the same markets sit in several rows, so this is one observation, not six. The 10-30c
+band is flat (+1.3 ± 1.8 at 30 days) and the 70-90c band leans the same way (-4.5 ± 4.5).
+
+**The first objection needs data the lead was not found in.** The census pulled daily closes
+for a seeded sample of 4,000 neutral politics markets; 11,070 neutral one-off markets from
+the same pull have never had their prices read. They are the holdout.
+
+**Pre-registered, before any holdout price is pulled:**
+
+- *Universe.* Politics-tagged, resolved, volume at least $2,000, labelled neutral, not a
+  count or mention ladder, no cached history as of this commit (ids in
+  `data/affect/holdout_ids.txt`).
+- *Entry.* Last daily close at or before scheduled end minus 30 days; market open by then
+  and not yet closed; the close at most three days stale; YES at 30c to 70c.
+- *Trade.* Buy NO at `1 - YES close + 2c` (1c of half-spread, 1c for the 0.04 x p x (1-p)
+  politics fee at its maximum), hold to resolution. P&L a share is `p - y - 0.02`.
+- *Confirmed* if the gross bias is negative by at least two clustered errors and the net
+  P&L a share is above zero. *Refuted* if the gross bias is within one error of zero or
+  positive. Anything between is *inconclusive* and stays a lead.
+- *Expected.* About 800 markets in the cell, error about 1.6c. If the true bias is the
+  sample's -6.6c the test confirms a little more than half the time; I expect shrinkage
+  and put the holdout bias at -3c, which would read inconclusive.
+- *Reported beside it, not deciding anything:* horizons 60, 21 and 7; the 10-30c and
+  70-90c bands; multi-candidate (neg-risk) against stand-alone questions; "by <date>"
+  deadline questions against the rest; the two halves of the period; one market per
+  event; the return on the money per day locked.
+
 ## Sources
 
 * Polymarket fees: [Help Center: Trading Fees](https://help.polymarket.com/en/articles/13364478-trading-fees), [Start Polymarket fee guide](https://startpolymarket.com/learn/polymarket-fees/), [Crypticorn fee breakdown](https://www.crypticorn.com/polymarket-fees-explained/)
