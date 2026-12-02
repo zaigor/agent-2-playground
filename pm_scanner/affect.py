@@ -34,6 +34,10 @@ LOVED_CLUBS = ["real madrid", "barcelona", "manchester united", "liverpool", "ar
                "galatasaray", "fenerbahce", "fenerbahçe", "la galaxy", "inter miami"]
 
 HORIZONS_DAYS = (30, 7, 1)
+# Not pre-registered (added 2 Dec after the first count, before any outcome was scored): the Trump and Musk rows are
+# mostly the recurring "say X", tweet-count and post-count ladders, count markets rather than affect markets, so the
+# politics report is printed twice, once over everything and once over one-off questions only.
+SERIES_Q = re.compile(r"\bsay\b|\bsays\b|tweet|\bposts?\b|truth social|mention|times will|how many", re.I)
 BANDS = ((0.0, 0.10), (0.10, 0.30), (0.30, 0.70), (0.70, 0.90), (0.90, 1.0001))
 
 
@@ -246,12 +250,12 @@ def append_jsonl(path: Path, items: Iterable[dict[str, Any]]) -> int:
     return n
 
 
-def collect(http, *, since: datetime, until: datetime, out_dir: Path, min_volume: float = 2000.0, log: Callable[[str], None] | None = None, groups: tuple[str, ...] = ("politics", "soccer")) -> tuple[list[Row], dict[str, list[tuple[int, float]]]]:
+def collect(http, *, since: datetime, until: datetime, out_dir: Path, min_volume: float = 2000.0, log: Callable[[str], None] | None = None, groups: tuple[str, ...] = ("politics", "soccer"), max_neutral: int | None = None) -> tuple[list[Row], dict[str, list[tuple[int, float]]]]:
     """Pull the labelled rows and their daily closes, using and extending the caches in `out_dir`."""
     markets_path = out_dir / "markets.jsonl"
     hist_path = out_dir / "history.jsonl"
     cached = {r["market_id"]: Row(**r) for r in read_jsonl(markets_path)}
-    pulled_tags = {r["tag"] for r in cached.values()}
+    pulled_tags = {r.tag for r in cached.values()}
     new_rows: list[Row] = []
     plan = []
     if "politics" in groups:
@@ -279,6 +283,19 @@ def collect(http, *, since: datetime, until: datetime, out_dir: Path, min_volume
     for h in read_jsonl(hist_path):
         hist[h["token"]] = [(int(t), float(p)) for t, p in h["closes"]]
     todo = [r for r in rows if r.token not in hist]
+    if max_neutral is not None:
+        # labelled markets first, then a seeded sample of the neutral controls per group (not pre-registered: the
+        # politics tag alone carries 16,000 neutral markets and a daily-close pull is half a second each)
+        import random
+        rng = random.Random(23)
+        labelled = [r for r in todo if r.label != "neutral"]
+        neutral_have = {g: sum(1 for r in rows if r.label == "neutral" and r.group == g and r.token in hist) for g in groups}
+        picked = []
+        for g in groups:
+            pool = [r for r in todo if r.label == "neutral" and r.group == g]
+            rng.shuffle(pool)
+            picked += pool[: max(0, max_neutral - neutral_have.get(g, 0))]
+        todo = labelled + picked
     if log:
         log(f"histories: {len(hist)} cached, {len(todo)} to pull")
     buf = []
@@ -348,13 +365,16 @@ class Cell:
         return math.sqrt(max(var, 0.0) / self.n)
 
 
-def score(rows: list[Row], hist: dict[str, list[tuple[int, float]]]) -> dict[str, Any]:
+def score(rows: list[Row], hist: dict[str, list[tuple[int, float]]], *, one_off_only: bool = False) -> dict[str, Any]:
     """cells[(group, label, horizon, band)] and names[(group, name, horizon)] -> Cell; a market
-    enters a horizon only when its history reaches back that far."""
+    enters a horizon only when its history reaches back that far. `one_off_only` drops the
+    politics questions that look like count or mention ladders (SERIES_Q)."""
     cells: dict[tuple[str, str, int, str], Cell] = defaultdict(Cell)
     names: dict[tuple[str, str, str, int], Cell] = defaultdict(Cell)
     counts: dict[tuple[str, str], int] = defaultdict(int)
     for r in rows:
+        if one_off_only and r.group == "politics" and SERIES_Q.search(r.question):
+            continue
         closes = hist.get(r.token)
         counts[(r.group, r.label)] += 1
         if not closes:
@@ -374,14 +394,14 @@ def _fmt(c: Cell) -> str:
     return f"{c.n:5d}  {c.mean_p:5.3f}  {c.hit:5.3f}  {100*c.bias:+6.2f} ± {100*c.se:5.2f}  ${c.volume/1e3:8.0f}K"
 
 
-def render(sc: dict[str, Any], since: datetime, until: datetime, now: datetime) -> str:
+def render(sc: dict[str, Any], since: datetime, until: datetime, now: datetime, *, title: str = "", groups: tuple[str, ...] = ("politics", "soccer")) -> str:
     cells = sc["cells"]
     names = sc["names"]
     counts = sc["counts"]
-    out = [f"Affect census (memo 23), end dates {since:%Y-%m-%d}..{until:%Y-%m-%d}, scored {now:%Y-%m-%d %H:%M} UTC",
+    out = [f"Affect census (memo 23){title}, end dates {since:%Y-%m-%d}..{until:%Y-%m-%d}, scored {now:%Y-%m-%d %H:%M} UTC",
            "bias = hit rate minus YES price, in cents, ± one standard error; 'diff' = label minus neutral in the same cell",
            ""]
-    for group in ("politics", "soccer"):
+    for group in groups:
         labels = sorted({k[1] for k in cells if k[0] == group})
         if not labels:
             continue

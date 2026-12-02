@@ -896,6 +896,7 @@ def build_parser() -> argparse.ArgumentParser:
     af.add_argument("--min-volume", type=float, default=2000.0, help="ignore markets with less lifetime volume (the registered floor: 2000)")
     af.add_argument("--groups", default="politics,soccer", help="which groups to pull")
     af.add_argument("--score-only", action="store_true", help="score the cache without pulling")
+    af.add_argument("--max-neutral", type=int, default=None, help="pull histories for at most this many neutral controls per group, a seeded sample (default: all)")
     af.add_argument("--fixtures", type=Path, default=None, help="unused here: the census reads live public data")
     dn = sub.add_parser("dinari", help="paper study of Dinari dShares (memo section 22, no money, no account): the HyperCore book of the one Dinari-backed token that trades anywhere against the exchange quote, read every poll during US hours; net of fees, gas and the quote's touch; then a report")
     dn.add_argument("--collect", action="store_true", help="poll the book, quote and gas and append readings to <dir>/readings.jsonl")
@@ -1024,11 +1025,12 @@ def _run_affect(args, source) -> int:
             rows = [Row(**r) for r in read_jsonl(args.dir / "markets.jsonl")]
             hist = {h["token"]: [(int(t), float(p)) for t, p in h["closes"]] for h in read_jsonl(args.dir / "history.jsonl")}
         else:
-            rows, hist = collect(source.http, since=since, until=until, out_dir=args.dir, min_volume=args.min_volume, log=log, groups=tuple(args.groups.split(",")))
+            rows, hist = collect(source.http, since=since, until=until, out_dir=args.dir, min_volume=args.min_volume, log=log, groups=tuple(args.groups.split(",")), max_neutral=args.max_neutral)
     except Exception as exc:  # noqa: BLE001
         print(f"affect failed: {exc}", file=sys.stderr)
         return 2
     text = render(score(rows, hist), since, until, now)
+    text += "\n\n" + render(score(rows, hist, one_off_only=True), since, until, now, title=", politics one-off questions only (count and mention ladders dropped; not pre-registered)", groups=("politics",))
     print(text)
     out = Path("data") / f"affect_{now:%Y-%m-%d}.txt"
     out.write_text(text + "\n")

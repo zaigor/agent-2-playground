@@ -66,3 +66,14 @@ def test_score_groups_by_label_horizon_and_band():
     assert sc["cells"][("politics", "loved:for", 30, "30-70c")].n == 1
     assert sc["cells"][("politics", "neutral", 1, "70-90c")].bias == -0.7
     assert sc["names"][("politics", "loved:for", "trump", 7)].n == 1
+
+
+def test_one_off_filter_drops_the_count_and_mention_ladders():
+    day = 86400
+    ev = parse_event({"id": "e", "title": "x", "slug": "x", "tags": [], "closed": True, "endDate": "2026-11-02T19:45:00Z",
+                      "markets": [_market("Will Trump say 'tariff' during his speech?", "", 1), _market("Will Trump sign the bill?", "", 1), _market("Elon Musk # of tweets Nov 1-8?", "", 0)]})
+    rows = rows_from_events([ev], "politics", "politics", min_volume=0)
+    ts = rows[0].close_ts
+    hist = {r.token: [(ts - 2 * day, 0.5)] for r in rows}
+    assert score(rows, hist)["counts"][("politics", "loved:for")] == 3
+    assert score(rows, hist, one_off_only=True)["counts"][("politics", "loved:for")] == 1
