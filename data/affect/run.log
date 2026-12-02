@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/agent-2-playground/pm_scanner/__main__.py", line 7, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "/home/user/agent-2-playground/pm_scanner/cli.py", line 1087, in main
+    source = FixtureSource(args.fixtures) if args.fixtures else LiveSource()
+                                             ^^^^^^^^^^^^^
+AttributeError: 'Namespace' object has no attribute 'fixtures'

@@ -896,6 +896,24 @@ def build_parser() -> argparse.ArgumentParser:
     af.add_argument("--min-volume", type=float, default=2000.0, help="ignore markets with less lifetime volume (the registered floor: 2000)")
     af.add_argument("--groups", default="politics,soccer", help="which groups to pull")
     af.add_argument("--score-only", action="store_true", help="score the cache without pulling")
+    af.add_argument("--fixtures", type=Path, default=None, help="unused here: the census reads live public data")
+    dn = sub.add_parser("dinari", help="paper study of Dinari dShares (memo section 22, no money, no account): the HyperCore book of the one Dinari-backed token that trades anywhere against the exchange quote, read every poll during US hours; net of fees, gas and the quote's touch; then a report")
+    dn.add_argument("--collect", action="store_true", help="poll the book, quote and gas and append readings to <dir>/readings.jsonl")
+    dn.add_argument("--report", action="store_true", help="read the record back: how often each cycle is net positive, dollars per event, lock-up hours, worst exit")
+    dn.add_argument("--dir", type=Path, default=Path("data/dinari"), help="where the record lives")
+    dn.add_argument("--poll", type=float, default=45.0, help="seconds between readings (30-60)")
+    dn.add_argument("--hours", type=float, default=None, help="stop after this many hours (default: one reading)")
+    dn.add_argument("--until-close", action="store_true", help="stop at the end of today's regular session (16:00 ET, 13:00 on early-close days)")
+    dn.add_argument("--sizes", default="200,500,1000", help="trade sizes in dollars to price through the book")
+    dn.add_argument("--symbols", default=None, help="comma list of 24/7 tickers to watch (default: those with a Dinari-backed HyperCore pair)")
+    dn.add_argument("--hl-taker", type=float, default=0.0007, help="Hyperliquid spot taker fee (base tier 0.07%%)")
+    dn.add_argument("--dinari-pct", type=float, default=0.005, help="Dinari percentage fee (FAQ: 0.25-0.50%%)")
+    dn.add_argument("--dinari-flat", type=float, default=0.20, help="Dinari flat order fee on an L2, dollars")
+    dn.add_argument("--gas-units", type=int, default=700_000, help="gas units per cycle on HyperEVM (200k transfer credit + unwrap + order)")
+    dn.add_argument("--fill-hours", type=float, default=0.5, help="hours Dinari takes to fill inside the regular session (docs: within 30 minutes)")
+    dn.add_argument("--rediscover", type=float, default=60.0, help="minutes between re-checks of HyperCore listings and DexScreener pools")
+    dn.add_argument("--json", type=Path, default=None, help="also write the report's rows as JSON")
+    dn.add_argument("--fixtures", type=Path, default=None, help="unused here: the study reads live public data")
 
     f = sub.add_parser("fee", help="compute the fee for a hypothetical order")
     f.add_argument("--platform", choices=["polymarket", "kalshi"], required=True)
@@ -1015,6 +1033,66 @@ def _run_affect(args, source) -> int:
     out = Path("data") / f"affect_{now:%Y-%m-%d}.txt"
     out.write_text(text + "\n")
     print(f"\nwrote {out}")
+def _run_dinari(args, source) -> int:
+    from .dinari import Collector, Costs, collect, dinari_from_env, quote_source_from_env, read_jsonl, render_report, report, session_at
+    from .dinari import ET, EARLY_CLOSE, EARLY_CLOSES, REGULAR_CLOSE
+    from datetime import datetime as _dt
+
+    log = lambda msg: print(msg, file=sys.stderr, flush=True)  # noqa: E731
+    if not (args.collect or args.report):
+        print("dinari: say --collect, --report or both", file=sys.stderr)
+        return 2
+    record = args.dir / "readings.jsonl"
+    costs = Costs(hl_taker=args.hl_taker, dinari_pct=args.dinari_pct, dinari_flat=args.dinari_flat, gas_units=args.gas_units, fill_hours=args.fill_hours)
+    sizes = tuple(float(x) for x in args.sizes.split(",") if x)
+    coll = None
+    if args.collect:
+        quotes = quote_source_from_env()
+        log(f"quote source: {quotes.name if quotes else 'none (no APCA_API_KEY_ID / POLYGON_API_KEY / TWELVEDATA_API_KEY in the environment): the book is recorded, the deviation is not computed'}")
+        dn = dinari_from_env()
+        log(f"dinari api: {'key set, quote and price recorded' if dn else 'no key, not read'}")
+        coll = Collector(http=source.http, quotes=quotes, dinari=dn, costs=costs, sizes=sizes, log=log)
+        if args.symbols:
+            coll.symbols = tuple(s.strip().upper() for s in args.symbols.split(",") if s.strip())
+        start = utcnow()
+        if args.until_close:
+            d = start.astimezone(ET).date()
+            close = _dt.combine(d, EARLY_CLOSE if d in EARLY_CLOSES else REGULAR_CLOSE, tzinfo=ET)
+            stop = lambda now: now >= close  # noqa: E731
+            name, _ = session_at(start)
+            log(f"collecting until {close.isoformat()} (session now: {name})")
+        elif args.hours is not None:
+            stop = lambda now: (now - start).total_seconds() >= args.hours * 3600  # noqa: E731
+        else:
+            done = {"n": 0}
+
+            def stop(now):  # one reading
+                done["n"] += 1
+                return done["n"] > 1
+        try:
+            n = collect(coll, record, args.poll, utcnow, stop, rediscover_minutes=args.rediscover)
+        except KeyboardInterrupt:
+            n = -1
+            log("stopped")
+        except Exception as exc:  # noqa: BLE001
+            print(f"dinari collect failed: {exc}", file=sys.stderr)
+            return 2
+        if n >= 0:
+            log(f"appended {n} readings to {record}")
+    if args.report:
+        rows = read_jsonl(record)
+        if not rows:
+            print(f"dinari: nothing recorded in {record}", file=sys.stderr)
+            return 1
+        stats = report(rows, costs)
+        text = render_report(stats, rows, coll.pools if coll else None)
+        print(text)
+        out = args.dir / f"report_{utcnow():%Y-%m-%d}.txt"
+        out.write_text(text + "\n")
+        print(f"\nwrote {out}")
+        if args.json:
+            args.json.write_text(json.dumps([s.to_dict() for s in stats], indent=1))
+            print(f"wrote {args.json}")
     return 0
 
 
@@ -1263,6 +1341,8 @@ def main(argv: list[str] | None = None) -> int:
         return _run_paper(args, source)
     if args.cmd == "affect":
         return _run_affect(args, source)
+    if args.cmd == "dinari":
+        return _run_dinari(args, source)
 
     kwargs = _scan_kwargs(args)
 

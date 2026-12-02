@@ -411,6 +411,28 @@ the capped other side to complete the pair (the rig's rule) against undoing
 it, at 6, 24 and 48 hours; and quoting only a window of hours, chosen on
 the first four days and read on the rest (memo 21a).
 
+### Dinari dShares, primary against secondary: `dinari` (memo section 22)
+
+Paper only, no account. Dinari mints and redeems tokenized US stocks at the
+exchange's price during US hours; the question is whether a secondary venue
+ever prices a dShare far enough from that to pay the round trip. On 4 Nov 2026
+no AMM pool existed for any of the nine 24/7 dShares on Arbitrum, Base or
+Avalanche (DexScreener and the Uniswap v3 factories), and the one Dinari-backed
+token with a book anywhere was the wrapped SpaceX dShare on Hyperliquid's
+HyperCore (`@465`). The collector reads that book, the exchange quote (one key
+from `.env.example`; without one the deviation is left empty, never a delayed
+quote) and HyperEVM gas every 30-60 seconds, and re-checks the listings hourly:
+
+```bash
+python -m pm_scanner dinari --collect --until-close --poll 45     # one US session, data/dinari/readings.jsonl
+python -m pm_scanner dinari --report                              # positives, events, dollars per event, lock-up, worst exit
+bash scripts/dinari_collect.sh                                    # the two above and a commit; cron line inside
+```
+
+The costs are flags (`--hl-taker`, `--dinari-pct`, `--dinari-flat`,
+`--gas-units`, `--fill-hours`) with defaults from the docs and the 4 Nov
+readings. Nothing here can place an order on either venue.
+
 ## Fee models (change them when the venues do)
 
 * Polymarket, Fee Structure V2 (2026): taker fee per share = `rate * p * (1-p)`;
@@ -450,7 +472,8 @@ pm_scanner/
   yieldrate.py   a daily rate on the money: the chooser's candidates joined with their replays, net %/day of the collateral parked against a target band, and a basket for a budget
   history.py     the CLOB's week of prices per market, measured: age in days and 3-cent moves per day (the chooser's restlessness filter)
   weather.py     temperature brackets: stations, trade-history prices, Open-Meteo forecasts, IEM observations, trend/backtest/intraday/flow/today
-  cli.py         `scan`, `watch`, `summarize`, `israel`, `niches`, `weather`, `flow`, `ladder`, `rewards`, `signal`, `lp` and `fee` commands
+  dinari.py      the Dinari dShares paper study: the HyperCore book of the one Dinari-backed token that trades, priced for $200-$1,000 against the exchange quote net of fees and gas; session calendar; the report
+  cli.py         `scan`, `watch`, `summarize`, `israel`, `niches`, `weather`, `flow`, `ladder`, `rewards`, `signal`, `lp`, `paper`, `dinari` and `fee` commands
 data/            israel_polls_2026.csv (hand-maintained poll table), saved reports, signal_example.csv
 tests/           pytest suite running entirely on fixtures (incl. a 29 Sep 2026
                  snapshot of the Israel election markets and their order books,

@@ -1,0 +1,12 @@
+dinari paper study: 1 readings of SPCX from 2026-11-04T15:56:42+00:00 to 2026-11-04T15:56:42+00:00; 0 with an exchange quote (none: no key, deviation not computed)
+readings by session: regular 1
+
+symbol  size cycle        read quote  reg  pos pos reg events min/ev  net med  net max  capt med  capt max lockup h exit med exit worst no exit
+SPCX     200 buy_redeem      1     0    1    0       0      0      -        -        -         -         -        -        -          -       0
+SPCX     200 mint_sell       1     0    1    0       0      0      -        -        -         -         -        -        -          -       0
+SPCX     500 buy_redeem      1     0    1    0       0      0      -        -        -         -         -        -        -          -       0
+SPCX     500 mint_sell       1     0    1    0       0      0      -        -        -         -         -        -        -          -       0
+SPCX    1000 buy_redeem      1     0    1    0       0      0      -        -        -         -         -        -        -          -       0
+SPCX    1000 mint_sell       1     0    1    0       0      0      -        -        -         -         -        -        -          -       0
+
+net = dollars after the book's taker fee, Dinari's flat and percentage fee, gas at the reading's HyperEVM price, with Dinari's leg at the exchange bid (buy_redeem) or ask (mint_sell); capt = dollars the book absorbs before the cycle stops paying; exit = the same cycle with its Dinari leg read lockup hours later (session calendar plus the docs' 30-minute fill)
