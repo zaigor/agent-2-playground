@@ -4587,9 +4587,10 @@ Full report in `data/fade_tape_2026-12-02.txt`, tapes in `data/affect/tape_holdo
 | 2026, volume under $10k | 168 | 151 | +2.42 ± 3.45 | +2.62c | 64.3% |
 
 * **By the registered rule: in between.** Not above zero by 2 standard errors, not at or
-  below zero. So the paper leg runs nightly from this container (the scheduled task
-  "Nightly paper test reading", 00:10 Jerusalem time) until 150 resolved buys or
-  31 March 2027.
+  below zero. The rule's next step is the nightly paper leg until 150 resolved buys or
+  31 March 2027. It is not running: the user said the same evening that he does not
+  want a nightly run unless it is needed, so the scheduled task ("Nightly paper test
+  reading", 00:10 Jerusalem time) exists but is switched off until he says so.
 * **189 of the 861 (22%) had no NO buyer in the 72 hours.** Their bias at the close is
   -9.41 ± 3.34c: the largest part of the 23c number sat in prices nobody took.
 * **What it means in money.** +0.76c on a 56c share held 36 days is about 1.4% a trade
@@ -4599,7 +4600,7 @@ Full report in `data/fade_tape_2026-12-02.txt`, tapes in `data/affect/tape_holdo
 * **What the paper leg can still add (my reading, not registered).** Little. 150 buys
   will carry a standard error near 3.5c against 1.84c here, so it cannot overturn this;
   it only checks the resting ask against the taker's price, which can move the number
-  down, not up. I run it because the rule says so, and expect it to close the line.
+  down, not up. Run, I expect it to close the line; not run, the line stays formally open at "in between".
 
 ## Sources
 
