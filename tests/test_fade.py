@@ -102,3 +102,18 @@ def test_tape_walk_stops_at_the_window_and_flags_a_deep_tape():
     assert reached and h.calls == 5 and len(fills) == 21
     fills, reached = fetch_window(Http(), "0x", 0, 5, max_pages=3)
     assert not reached and fills == []
+
+
+def test_hype_overshoot_and_far_trade():
+    from pm_scanner import hype
+
+    # eve high 20, market expects 24, actual 22: the market overshot by 2 and the 25C bracket loses
+    day = {"city": "x", "day": "2026-05-02", "mu": 24.0, "actual": 22.0, "prev": 20.0,
+           "brackets": [[22.0, 0.10, 1], [23.0, 0.20, 0], [24.0, 0.40, 0], [25.0, 0.25, 0], [26.0, 0.04, 0]]}
+    pnl = hype.far_trades(day)
+    assert len(pnl) == 1  # 25C only: 26C is under 5c, 24C is not beyond mu
+    assert abs(pnl[0] - (1 - 0.75 - 0.01 - 0.05 * 0.25 * 0.75)) < 1e-9
+    cold = dict(day, mu=16.0, actual=17.0, brackets=[[15.0, 0.3, 0], [16.0, 0.4, 0], [17.0, 0.3, 1]])
+    assert len(hype.far_trades(cold)) == 1 and hype.far_trades(cold)[0] > 0
+    s = hype.summarise([day, cold, dict(day, day="2026-05-03")])
+    assert s["big_days"] == 3 and s["overshoot"] > 0

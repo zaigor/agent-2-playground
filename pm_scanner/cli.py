@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -909,6 +910,10 @@ def build_parser() -> argparse.ArgumentParser:
     fd.add_argument("--paper-dir", type=Path, default=Path("data/fade"), help="where the paper leg's record lives")
     fd.add_argument("--tape", action="store_true", help="memo 23d: price the holdout cell at what NO takers paid in the 72h around the entry (data-api v2 trades, cached in <dir>/tape_holdout.jsonl)")
     fd.add_argument("--workers", type=int, default=6, help="--tape: parallel tape walks")
+    hy = sub.add_parser("hype", help="memo 23e, no money: does the daily-high market overshoot announced changes? Eve-of-day bracket prices against the actual change, Tel Aviv against control cities")
+    hy.add_argument("--cities", default="tel-aviv,london,paris,madrid,ankara,istanbul,seoul", help="first city is the test, the rest are controls")
+    hy.add_argument("--dir", type=Path, default=Path("data/wx"), help="where the price cache and the day table live")
+    hy.add_argument("--workers", type=int, default=6)
     dn = sub.add_parser("dinari", help="paper study of Dinari dShares (memo section 22, no money, no account): the HyperCore book of the one Dinari-backed token that trades anywhere against the exchange quote, read every poll during US hours; net of fees, gas and the quote's touch; then a report")
     dn.add_argument("--collect", action="store_true", help="poll the book, quote and gas and append readings to <dir>/readings.jsonl")
     dn.add_argument("--report", action="store_true", help="read the record back: how often each cycle is net positive, dollars per event, lock-up hours, worst exit")
@@ -1045,6 +1050,57 @@ def _run_affect(args, source) -> int:
     print(text)
     out = Path("data") / f"affect_{now:%Y-%m-%d}.txt"
     out.write_text(text + "\n")
+    print(f"\nwrote {out}")
+    return 0
+
+
+def _run_hype(args) -> int:
+    from concurrent.futures import ThreadPoolExecutor
+
+    from . import hype
+    from .http import HttpClient
+
+    cities = [c.strip() for c in args.cities.split(",") if c.strip()]
+    http = HttpClient(timeout=60.0)
+    args.dir.mkdir(parents=True, exist_ok=True)
+    cache = args.dir / "hype_prices.jsonl"
+    prices: dict[str, float | None] = {}
+    if cache.exists():
+        for line in cache.read_text().splitlines():
+            row = json.loads(line)
+            prices[row["c"]] = row["p"]
+    rows = []
+    for city in cities:
+        events = hype.load_events(http, city)
+        got = bracket_markets(events, {city})
+        print(f"{city}: {len(events)} events, {len(got)} brackets", file=sys.stderr, flush=True)
+        rows.extend(got)
+    todo = [r for r in rows if r.market.condition_id not in prices and r.market.yes_token]
+
+    def one(r):
+        for attempt in range(5):
+            try:
+                return r.market.condition_id, hype.eve_price(http, r.market.condition_id, r.market.yes_token, hype.eve_cutoff(r.city, r.day))
+            except Exception as exc:  # rate limit or a dropped connection: wait and retry
+                if attempt == 4:
+                    print(f"gave up on {r.market.condition_id}: {exc}", file=sys.stderr)
+                    return r.market.condition_id, "skip"
+                time.sleep(5.0 * (attempt + 1))
+
+    with ThreadPoolExecutor(max_workers=args.workers) as pool, cache.open("a") as fh:
+        for i, (cid, p) in enumerate(pool.map(one, todo), 1):
+            if p != "skip":
+                prices[cid] = p
+                fh.write(json.dumps({"c": cid, "p": p}) + "\n")
+            if i % 500 == 0:
+                fh.flush()
+                print(f"prices: {i} of {len(todo)}", file=sys.stderr, flush=True)
+    days = hype.build_days(rows, prices)
+    (args.dir / "hype_days.json").write_text(json.dumps(days, separators=(",", ":")))
+    text = hype.render(days, cities[0])
+    out = Path("data") / f"hype_{utcnow().date().isoformat()}.txt"
+    out.write_text(text + "\n")
+    print(text)
     print(f"\nwrote {out}")
     return 0
 
@@ -1275,6 +1331,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.cmd == "xtracker":
         return _run_xtracker(args)
+
+    if args.cmd == "hype":
+        return _run_hype(args)
 
     source = FixtureSource(args.fixtures) if args.fixtures else LiveSource()
 
