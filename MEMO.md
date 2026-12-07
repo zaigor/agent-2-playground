@@ -4644,6 +4644,38 @@ pooled are not (an effect in every city is not about Israeli forecasters;
 it would be the weather maker result of section 14 again). Anything else
 closes it.
 
+**Result (7 Dec, same day).** 23,988 brackets priced from the tape, 265
+Tel Aviv days (12 March to 6 December 2026) and 2,010 control days. Full
+table in `data/hype_2026-12-07.txt`; rerun with `python -m pm_scanner hype`.
+
+| | Tel Aviv | six controls pooled |
+| --- | --- | --- |
+| days | 265 | 2,010 |
+| (A) slope of actual change on expected change | 1.00 ± 0.02 | 1.01 ± 0.01 |
+| μ − actual, all days (°C) | −0.04 ± 0.04 | −0.07 ± 0.02 |
+| big-change days | 55 | 822 |
+| (B) overshoot on those days (°C) | +0.01 ± 0.12 | −0.08 ± 0.04 |
+| of which warming (26 days) | −0.26 ± 0.19 | −0.15 ± 0.06 |
+| of which cooling (29 days) | +0.25 ± 0.15 | −0.00 ± 0.06 |
+| (C) trade, cents per NO share | **−2.8 ± 3.9** (93 trades) | −3.1 ± 0.9 (1,511) |
+| same trade on all days | −0.3 ± 1.9 (400) | −2.1 ± 0.6 (3,591) |
+
+**Verdict under the rule: closed.** The Tel Aviv price at 18:00 on the eve
+does not exaggerate. When it expects a change of x degrees the day delivers
+x (slope 1.00), the overshoot on big-change days is a hundredth of a
+degree, and selling the brackets beyond the expected high loses 2.8c a
+share. On heat days the market is if anything a quarter of a degree too
+cool, the opposite of the rumour. The one number pointing the rumour's way
+is cooling days (market 0.25°C too cold, 1.7 standard errors, 29 days); it
+was not the registered cell, it is not significant, and the trade that
+would use it is inside the losing total. Whatever the forecasters say on
+television, the price is set by people reading the station and the models
+(section 13), and no Israeli rain or flood market exists where a warning
+bias could be traded directly. Nothing here says the rumour about the
+forecasters is false; a search found no verification study either way, only
+a Meteorological Service official conceding that the wording of an August
+storm warning made it sound stronger than what arrived.
+
 ## Sources
 
 * Polymarket fees: [Help Center: Trading Fees](https://help.polymarket.com/en/articles/13364478-trading-fees), [Start Polymarket fee guide](https://startpolymarket.com/learn/polymarket-fees/), [Crypticorn fee breakdown](https://www.crypticorn.com/polymarket-fees-explained/)
