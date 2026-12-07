@@ -4602,6 +4602,48 @@ Full report in `data/fade_tape_2026-12-02.txt`, tapes in `data/affect/tape_holdo
   it only checks the resting ask against the taker's price, which can move the number
   down, not up. Run, I expect it to close the line; not run, the line stays formally open at "in between".
 
+## 23e. Do Israeli forecasts exaggerate, and does the Tel Aviv market carry it? (7 Dec, registered before the pull)
+
+**The lead (yours).** Israeli forecasters are said to overstate what is
+coming (heat, storms, floods) so that people stay out of harm's way. If
+traders lean on those forecasts, the Polymarket price should overshoot on
+days when a big change is announced.
+
+**What can be traded.** Searched 7 Dec: the only Israeli weather markets
+are the daily highest-temperature brackets at Ben Gurion (about $25-175k an
+event) and a lowest-temperature series with a few hundred dollars. There is
+no rain, flood or snow market for Israel, so the rumour can only show up as
+a temperature overshoot: a heat wave priced too hot, a rain front priced
+too cold.
+
+**What cannot be tested.** The forecasters themselves: the Meteorological
+Service does not publish an archive of its past forecasts. The test is on
+the market's price, which is the only thing we could trade anyway.
+
+**Test, fixed now.**
+
+* Every resolved Tel Aviv daily-high event, and six control cities in °C
+  (London, Paris, Madrid, Ankara, Istanbul, Seoul).
+* Price of each bracket = last trade (data-api v2 tape, YES-equivalent) at
+  or before 18:00 local time on the eve of the day, no older than 12 hours.
+  A day counts when at least three brackets have a price and the prices sum
+  to 0.8-1.2. μ = the price-weighted mean temperature.
+* c = μ − the eve's actual high (the change the market expects); r = the
+  actual change.
+* (A) Slope of r on c. Exaggeration means a slope below 1.
+* (B) Days with |c| ≥ 2°C: overshoot = sign(c) × (μ − actual). Exaggeration
+  means a mean above zero.
+* (C) The trade. On days with |c| ≥ 2°C, every bracket priced 5-95c whose
+  temperature lies beyond μ, away from the eve's high, is sold: buy NO at
+  (1 − p) + 1c, fee 0.05 × p × (1 − p). P&L per NO share, standard error
+  clustered by day.
+
+**Decision rule.** The lead is worth a paper test only if (C) in Tel Aviv
+is positive by more than two standard errors **and** the six controls
+pooled are not (an effect in every city is not about Israeli forecasters;
+it would be the weather maker result of section 14 again). Anything else
+closes it.
+
 ## Sources
 
 * Polymarket fees: [Help Center: Trading Fees](https://help.polymarket.com/en/articles/13364478-trading-fees), [Start Polymarket fee guide](https://startpolymarket.com/learn/polymarket-fees/), [Crypticorn fee breakdown](https://www.crypticorn.com/polymarket-fees-explained/)
